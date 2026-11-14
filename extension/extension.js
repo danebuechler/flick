@@ -260,6 +260,8 @@ export default class FlickExtension extends Extension {
                 GLib.source_remove(this._codeTimer);
                 this._codeTimer = 0;
             }
+            if (!ok && name === 'superseded')
+                return; // the old code stopped working because a new one was issued
             this._notify(ok ? `Paired with ${name}` : 'Pairing failed', ok ? 'It is ready to send and receive.' : 'Choose Pair new device for a new code.');
             this._refreshDevices();
         });

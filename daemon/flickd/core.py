@@ -152,6 +152,12 @@ class Core:
 
     # ------------------------------------------------------------ pairing session
     def start_pairing(self) -> str:
+        old = self.pair_session
+        if old is not None and time.monotonic() < old.expires:
+            # Tell whoever is showing the old code that it no longer works, so they do not
+            # mistake the next pairing (with the new code) for their own.
+            log.info("pairing code replaced by a newer one")
+            self.emit("PairingFinished", "", "superseded", False)
         self.pair_session = PairSession(crypto.new_code(), time.monotonic() + PAIR_CODE_TTL)
         log.info("pairing code issued, valid %ds", int(PAIR_CODE_TTL))
         return self.pair_session.code

@@ -325,3 +325,20 @@ def test_offline_device_not_reachable(tmp_path):
         assert e.value.message == "not reachable on this network"
         await b.stop()
     run(body())
+
+
+def test_new_code_supersedes_old(tmp_path):
+    async def body():
+        a, ea = await make(tmp_path, "laptop")
+        b, eb = await make(tmp_path, "pc")
+        first = a.start_pairing()
+        assert not any(n == "PairingFinished" for n, _ in ea.items)  # nothing to supersede yet
+        a.start_pairing()
+        await ea.wait(lambda n, x: n == "PairingFinished" and x == ("", "superseded", False))
+        with pytest.raises(FlickError) as e:
+            await b.join_pairing(f"127.0.0.1:{a.port}", first)  # the old code no longer works
+        assert e.value.code == "pairing_failed"
+        assert a.pairings.all() == []
+        await a.stop()
+        await b.stop()
+    run(body())

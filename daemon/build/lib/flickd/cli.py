@@ -34,12 +34,27 @@ async def _run(args) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)
     _sd_notify("READY=1")
-    await stop.wait()
-    logging.getLogger("flickd").info("stopping")
-    await core.stop()
+    log = logging.getLogger("flickd")
+    waiters = [asyncio.create_task(stop.wait())]
     if bus:
+        # The session bus is restarted when you log out and back in. Without it the top bar and
+        # the CLI cannot reach flickd, so exit with an error and let systemd start a fresh one.
+        waiters.append(asyncio.create_task(bus.wait_for_disconnect()))
+    done, pending = await asyncio.wait(waiters, return_when=asyncio.FIRST_COMPLETED)
+    for t in pending:
+        t.cancel()
+    for t in done:
+        if not t.cancelled():
+            t.exception()  # a dropped bus ends wait_for_disconnect() with EOFError; that is expected
+    lost_bus = not stop.is_set()
+    if lost_bus:
+        log.warning("lost the session D-Bus connection; exiting so systemd restarts flickd")
+    else:
+        log.info("stopping")
+    await core.stop()
+    if bus and not lost_bus:
         bus.disconnect()
-    return 0
+    return 1 if lost_bus else 0
 
 
 def _sd_notify(state: str) -> None:

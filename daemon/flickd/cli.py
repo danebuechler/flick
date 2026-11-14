@@ -153,12 +153,16 @@ async def _pair(c: Client, args) -> int:
         print(f"Paired with {dev}")
         return 0
     done = asyncio.get_running_loop().create_future()
+    started = [False]
 
     def on_sig(member, body):
-        if member == "PairingFinished" and not done.done():
+        # Signals that arrive before our code is issued belong to an older code (D-Bus delivers
+        # the "superseded" signal for the previous code before the StartPairing reply).
+        if member == "PairingFinished" and started[0] and not done.done():
             done.set_result(body)
     await c.subscribe(on_sig)
     code = await c.call("StartPairing")
+    started[0] = True
     st = json.loads(await c.call("GetStatus"))
     print(f"Pairing code: {code[:3]} {code[3:]}")
     print("Type it on the other device. It expires in 2 minutes.")
@@ -172,6 +176,10 @@ async def _pair(c: Client, args) -> int:
     if ok:
         print(f"Paired with {name} ({dev_id})")
         return 0
+    if name == "superseded":
+        print("This code was replaced by a newer one (from the top-bar menu or another `flickd pair`).",
+              file=sys.stderr)
+        return 1
     print("Pairing failed. Run `flickd pair` for a new code.", file=sys.stderr)
     return 1
 
