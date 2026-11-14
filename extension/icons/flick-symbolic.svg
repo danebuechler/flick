@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Original Flick mark: a thrown dot and its arc. -->
+  <path d="M2.5 13.5 Q5.5 3.5 11.5 4.5" fill="none" stroke="#bebebe" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="12" cy="4.5" r="2.2" fill="#bebebe"/>
+</svg>

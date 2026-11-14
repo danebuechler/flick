@@ -1,0 +1,9 @@
+{
+  "uuid": "flick@local",
+  "name": "Flick",
+  "description": "Send files, text and links to your own devices on the same Wi-Fi network. Throw the pointer at the screen edge to send the clipboard. Needs the flickd daemon.",
+  "shell-version": ["50"],
+  "version-name": "0.1.0",
+  "settings-schema": "org.gnome.shell.extensions.flick",
+  "url": "https://example.invalid/flick"
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.flick" path="/org/gnome/shell/extensions/flick/">
+    <key name="flick-target" type="s">
+      <default>''</default>
+      <summary>Device id that the flick zone sends to</summary>
+    </key>
+    <key name="zone-enabled" type="b">
+      <default>true</default>
+      <summary>Enable the flick zone on the screen edge</summary>
+    </key>
+    <key name="zone-edge" type="s">
+      <choices><choice value="right"/><choice value="top"/></choices>
+      <default>'right'</default>
+      <summary>Screen edge used as the flick zone</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -29,7 +29,7 @@
     "error": "error_buzz"
   },
   "desktop_zone": {
-    "edge": "top",
+    "edge": "right",
     "min_velocity_px_s": 1400,
     "max_angle_deg": 35,
     "min_travel_px": 60,

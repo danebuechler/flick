@@ -1,0 +1,49 @@
+/* Flick: ember-to-gold accent on dark glass. Original styles. */
+.flick-menu-title { font-weight: bold; }
+.flick-device-online { color: #ecedf2; }
+.flick-device-offline { color: #8a8f98; }
+.flick-pair-code {
+  font-size: 26pt;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: #ffc24b;
+}
+.flick-pair-hint { font-size: 9pt; color: #b7bdc8; }
+
+.flick-zone {
+  background-color: rgba(15, 18, 24, 0.86);
+  border: 1px solid rgba(255, 90, 54, 0.45);
+  border-radius: 16px;
+  padding: 10px;
+  spacing: 6px;
+  box-shadow: 0 0 18px rgba(255, 90, 54, 0.35);
+}
+.flick-zone-hot {
+  border-color: rgba(255, 194, 75, 0.95);
+  box-shadow: 0 0 28px rgba(255, 160, 60, 0.75);
+}
+.flick-zone-title { font-size: 9pt; color: #b7bdc8; padding: 0 4px; }
+.flick-chip {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #ecedf2;
+}
+.flick-chip-offline { color: #8a8f98; }
+.flick-chip-target { border: 2px solid #ff5a36; }
+.flick-chip-drop { background-color: rgba(255, 194, 75, 0.28); border: 2px solid #ffc24b; }
+.flick-chip-landed {
+  background-color: rgba(255, 194, 75, 0.55);
+  box-shadow: 0 0 22px rgba(255, 194, 75, 0.9);
+}
+
+.flick-comet {
+  background-color: #ffffff;
+  border-radius: 99px;
+  box-shadow: 0 0 12px 4px rgba(255, 194, 75, 0.95), 0 0 26px 8px rgba(255, 90, 54, 0.6);
+}
+.flick-spark {
+  background-color: rgba(255, 150, 70, 0.85);
+  border-radius: 99px;
+  box-shadow: 0 0 8px 2px rgba(255, 90, 54, 0.6);
+}
