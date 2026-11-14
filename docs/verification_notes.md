@@ -31,9 +31,11 @@ Flick results measured on the S26 (VelocityTracker release speed, as logged by t
 | Check | Result |
 |---|---|
 | Detector unit tests: rate 5.9 vs 6.0 rad/s, wind-up sign, axis dominance 1.8x, single-sample spike, 120 ms window, 1200 ms cooldown | PASS (GyroFlickTest, 5 tests, 11-case table) |
-| On the S26, holding the item: 4.5 rad/s turn and a 12 rad/s wind-up do not send; an 11 rad/s forward flick sends and the desktop receives it; without a finger on the item nothing sends | PASS (`scripts/phone_e2e.sh gyro`, samples replayed through the live detector by a debug-only broadcast) |
-| Real gyroscope (`lsm6dsv_0`) registered only while a finger is on the item | PASS: `dumpsys sensorservice` shows register at touch-down and unregister at release |
-| Not verified by a machine: how a real wrist flick feels with your hand. The 6 rad/s threshold is a starting point; tune `gyro.min_rate_rad_s` in `protocol/gesture.json` if it fires too easily or too rarely. | |
+| On the S26 with replayed samples: a 4.5 rad/s turn and a 12 rad/s wind-up do not send; an 11 rad/s forward flick sends while holding and without touching; on another tab nothing sends | PASS (`scripts/phone_e2e.sh gyro`, 5 checks, samples replayed through the live detector by a debug-only broadcast) |
+| Real wrist flicks by hand (2026-11-14 10:07): peaks of 20.6 and 13.0 rad/s were detected and sent a note and a 578 KB photo; the laptop received both (photo SHA-256 verified, opened in the image viewer). Small wobbles of 3 to 4 rad/s before them did not send | PASS (logcat `gesture: wrist flick`, flickd journal) |
+| Real gyroscope (`lsm6dsv_0`) registered only while the Throw screen is in front with an item in hand | PASS (`dumpsys sensorservice` register/unregister entries) |
+
+First version required a finger on the item; real use showed people flick without touching, so the hold requirement was dropped (`gyro.require_hold: false`) and the sensor is instead limited to the resumed Throw screen with an item in hand.
 
 ## Failures found and fixed during verification
 

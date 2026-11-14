@@ -237,12 +237,22 @@ t_gyro() {
   log "  ${g:-no wrist flick logged}"
   if sent && flickd inbox | grep -q "$marker"; then result PASS "forward wrist flick while holding sends; desktop received it"
   else result FAIL "forward wrist flick did not send"; fi
-  # Without a finger on the item the gyroscope is not read at all.
+  # No finger needed: with an item in hand on the Throw screen, a wrist flick sends it.
   A logcat -c
-  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'not held $$'" -n $PKG/.ui.MainActivity >/dev/null
+  local m2="no hold $$"
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'$m2'" -n $PKG/.ui.MainActivity >/dev/null
   sleep 4
   gyro "-2,0,0,-9,0,0,-12,0,0,-8,0,0"
-  sent && result FAIL "wrist flick sent without holding" || result PASS "wrist flick without holding the item does not send"
+  sleep 1
+  if sent && flickd inbox | grep -q "$m2"; then result PASS "wrist flick without touching sends the item in hand"
+  else result FAIL "wrist flick without touching did not send"; fi
+  # On another tab the gyroscope is not read, so nothing is sent.
+  A logcat -c
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'other tab $$'" -n $PKG/.ui.MainActivity >/dev/null
+  sleep 3
+  A shell am start -n $PKG/.ui.MainActivity --es tab activity >/dev/null 2>&1; sleep 2
+  gyro "-2,0,0,-9,0,0,-12,0,0,-8,0,0"
+  sent && result FAIL "wrist flick sent from the Activity tab" || result PASS "wrist flick on another tab does not send"
   A shell am force-stop $PKG; sleep 1
   crash_check
 }

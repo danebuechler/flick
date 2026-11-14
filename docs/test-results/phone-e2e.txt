@@ -275,3 +275,13 @@ swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2500px/s no send (shor
 swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=571px/s drop -> send => class=drop sent=yes
 [PASS] swipe 400px/700ms -> drop
 summary: 10 passed, 0 failed
+
+#### phone_e2e 2026-11-14T10:06:47+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== wrist flick (gyroscope samples replayed through the detector while holding the item) ==
+[PASS] slow wrist turn (4.5 rad/s) does not send
+[PASS] wind-up (top toward you) does not send
+  wrist flick rate=11.0rad/s -> send
+[PASS] forward wrist flick while holding sends; desktop received it
+[PASS] wrist flick without touching sends the item in hand
+[PASS] wrist flick on another tab does not send
+summary: 5 passed, 0 failed

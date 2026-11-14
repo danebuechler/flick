@@ -7,7 +7,7 @@ import kotlin.math.max
 /** Wrist-flick thresholds from the "gyro" section of /protocol/gesture.json. */
 data class GyroConfig(
     val enabledByDefault: Boolean = true,
-    val requireHold: Boolean = true,
+    val requireHold: Boolean = false,
     val minRateRadS: Float = 6.0f,
     val axisDominance: Float = 1.8f,
     val minSamples: Int = 2,

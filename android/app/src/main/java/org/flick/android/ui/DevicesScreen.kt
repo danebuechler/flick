@@ -80,6 +80,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -232,7 +235,13 @@ fun DevicesScreen(
 
     /** Wrist flick while holding the item: throw it to the current destination. */
     fun gyroThrow(peak: Float) {
-        val h = held ?: return
+        // Holding is optional: without a finger on it, the item in hand is thrown from where it sits.
+        val h = held ?: run {
+            val top = vm.items.firstOrNull() ?: return
+            val at = bounds["hand"]?.center ?: return
+            pointer.value = at
+            Held(top, at, lifted = true, grab = Offset(0.5f, 0.5f))
+        }
         held = null
         Log.i(TAG, "gesture: wrist flick rate=${"%.1f".format(peak)}rad/s -> send")
         val to = bounds["name"]?.center ?: bounds[UP_ID]?.center ?: pointer.value
@@ -243,15 +252,34 @@ fun DevicesScreen(
     val latestGyro = rememberUpdatedState<(Float) -> Unit> { p -> gyroThrow(p) }
 
     // The gyroscope listens only while a finger is on the item and there is somewhere to send it.
-    val gyroActive = gyroEnabled && held != null && up != null
+    // The gyroscope is read only while the Throw screen is in front (resumed) with an item in hand
+    // (and, if the spec requires it, a finger on the item). Screen off, other tab, background: off.
+    val resumed by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val gyroActive = gyroEnabled && up != null && vm.items.isNotEmpty() &&
+        (!gyroCfg.requireHold || held != null) && resumed.isAtLeast(Lifecycle.State.RESUMED)
     DisposableEffect(gyroActive) {
         if (!gyroActive) return@DisposableEffect onDispose { }
         val detector = GyroFlickDetector(gyroCfg)
         val sm = ctx.getSystemService(SensorManager::class.java)
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         val listener = object : SensorEventListener {
+            // Debug builds: log each burst of rotation (peak per axis, numbers only) to tune the detector.
+            var burst = FloatArray(3); var inBurst = false; var quietSince = 0L
             override fun onSensorChanged(e: SensorEvent) {
-                detector.onSample(e.timestamp / 1_000_000, e.values[0], e.values[1], e.values[2])?.let { latestGyro.value(it) }
+                val t = e.timestamp / 1_000_000
+                val (x, y, z) = Triple(e.values[0], e.values[1], e.values[2])
+                if (BuildConfig.DEBUG) {
+                    val big = maxOf(kotlin.math.abs(x), kotlin.math.abs(y), kotlin.math.abs(z)) > 3f
+                    if (big) {
+                        if (!inBurst) { burst = FloatArray(3); inBurst = true }
+                        for ((i, v) in floatArrayOf(x, y, z).withIndex()) if (kotlin.math.abs(v) > kotlin.math.abs(burst[i])) burst[i] = v
+                        quietSince = t
+                    } else if (inBurst && t - quietSince > 150) {
+                        inBurst = false
+                        Log.d(TAG, "gyro burst peak x=${"%.1f".format(burst[0])} y=${"%.1f".format(burst[1])} z=${"%.1f".format(burst[2])} rad/s")
+                    }
+                }
+                detector.onSample(t, x, y, z)?.let { latestGyro.value(it) }
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
         }
@@ -348,7 +376,7 @@ fun DevicesScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
                         Icon(FlickIcons.Up, null, tint = c.faint, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(if (held != null && gyroEnabled) R.string.wrist_hint else R.string.throw_up_to_send), style = FlickType.caption, color = c.graphite)
+                        Text(stringResource(if (gyroEnabled) R.string.throw_or_wrist else R.string.throw_up_to_send), style = FlickType.caption, color = c.graphite)
                     }
                 }
             }
@@ -357,7 +385,7 @@ fun DevicesScreen(
             Rule()
             Hand(
                 vm.items, callbacks, hiddenKey = lifted?.item?.key ?: returning?.item?.key, coords = { screen },
-                onNext = { vm.cycle() },
+                onNext = { vm.cycle() }, onBounds = { boundsOf("hand", it) },
             )
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 TextAction(stringResource(R.string.add_photo), icon = FlickIcons.Photo, onClick = onPickPhoto)
@@ -483,7 +511,7 @@ private fun Carousel(devs: List<DeviceUi>, wifiOk: Boolean, onClose: () -> Unit,
 // ---------------------------------------------------------------- the hand
 
 @Composable
-private fun Hand(items: List<ShareItem>, cb: DragCallbacks, hiddenKey: String?, coords: () -> LayoutCoordinates?, onNext: () -> Unit) {
+private fun Hand(items: List<ShareItem>, cb: DragCallbacks, hiddenKey: String?, coords: () -> LayoutCoordinates?, onNext: () -> Unit, onBounds: (LayoutCoordinates) -> Unit = {}) {
     val c = Flick.colors
     if (items.isEmpty()) {
         Column(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp)) {
@@ -501,7 +529,7 @@ private fun Hand(items: List<ShareItem>, cb: DragCallbacks, hiddenKey: String?, 
         Preview(
             top,
             Modifier.fillMaxWidth().height(168.dp).alpha(alpha)
-                .onGloballyPositioned { me = it }
+                .onGloballyPositioned { me = it; onBounds(it) }
                 .throwable(top, longPress = false, cb, coords) { me }
                 .semantics { contentDescription = "hand card" },
         )
