@@ -4,14 +4,18 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.util.Size
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -25,7 +29,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,13 +37,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -72,12 +73,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -100,7 +99,14 @@ import kotlin.math.roundToInt
 private const val TAG = "Flick"
 private const val UP_ID = "__up__"
 
-private data class Held(val item: ShareItem, val start: Offset, val current: Offset, val lifted: Boolean)
+/** What the finger holds: where it was picked up, where it is now, and where on the card it grabbed. */
+private data class Held(val item: ShareItem, val start: Offset, val current: Offset, val lifted: Boolean, val grab: Offset)
+
+/** A missed throw on its way back to the hand, carrying the release velocity. */
+private data class Returning(val item: ShareItem, val from: Offset, val to: Offset, val velocity: Offset, val grab: Offset)
+
+private val GhostWidth = 216.dp
+private val GhostHeight = 76.dp
 
 @Composable
 fun DevicesScreen(
@@ -117,6 +123,7 @@ fun DevicesScreen(
     showMessage: (String) -> Unit,
 ) {
     val ctx = LocalContext.current
+    val c = Flick.colors
     val haptics = remember { Haptics(ctx) }
     val scope = rememberCoroutineScope()
     val devices by repo.devices.collectAsStateCompat()
@@ -128,26 +135,35 @@ fun DevicesScreen(
     var screen by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val bounds = remember { mutableStateMapOf<String, Rect>() }
     var held by remember { mutableStateOf<Held?>(null) }
+    var returning by remember { mutableStateOf<Returning?>(null) }
     var carousel by remember { mutableStateOf(false) }
     val flights = remember { FlightState() }
+    val flare = c.flare
 
-    fun boundsOf(id: String, c: LayoutCoordinates) {
-        screen?.let { s -> if (s.isAttached && c.isAttached) bounds[id] = s.localBoundingBoxOf(c) }
+    fun boundsOf(id: String, coords: LayoutCoordinates) {
+        screen?.let { s -> if (s.isAttached && coords.isAttached) bounds[id] = s.localBoundingBoxOf(coords) }
     }
 
-    fun deliver(item: ShareItem, dev: DeviceUi?, from: Offset, to: Offset) {
+    fun sendBack(h: Held, velocity: Vec) {
+        returning = if (reduceMotion) null else Returning(h.item, h.current, h.start, Offset(velocity.x, velocity.y), h.grab)
+    }
+
+    fun deliver(h: Held, dev: DeviceUi?, to: Offset, velocity: Vec) {
+        val item = h.item
         if (dev == null) {
             haptics.error()
+            sendBack(h, velocity)
             showMessage(ctx.getString(R.string.pair_first))
             return
         }
         if (!wifiOk || !dev.online) {
             haptics.error()
+            sendBack(h, velocity)
             Log.i(TAG, "send blocked: ${dev.id.take(8)} $NOT_REACHABLE")
-            showMessage("${dev.name}: $NOT_REACHABLE")
+            showMessage(ctx.getString(R.string.device_not_reachable, dev.name))
             return
         }
-        flights.launch(from, to, FlickColors.Ember, reduceMotion)
+        flights.launch(h.current, to, flare, reduceMotion)
         vm.remove(item)
         carousel = false
         scope.launch {
@@ -158,7 +174,7 @@ fun DevicesScreen(
             } catch (e: FlickException) {
                 haptics.error()
                 vm.restore(item)
-                showMessage(if (e.code == "not_reachable") "${dev.name}: $NOT_REACHABLE" else e.message)
+                showMessage(if (e.code == "not_reachable") ctx.getString(R.string.device_not_reachable, dev.name) else e.message)
             } catch (e: Exception) {
                 haptics.error()
                 vm.restore(item)
@@ -191,12 +207,13 @@ fun DevicesScreen(
                 val id = if (res is GestureResult.Flick) res.targetId else (res as GestureResult.Drop).targetId
                 val dev = if (id == UP_ID) up else devices.firstOrNull { it.id == id }
                 val rect = if (id == UP_ID) bounds[UP_ID] else bounds["card:$id"] ?: bounds["row:$id"]
-                deliver(h.item, dev, h.current, rect?.center ?: h.current)
+                deliver(h, dev, rect?.center ?: h.current, velocity)
             }
             is GestureResult.OpenCarousel -> {
+                sendBack(h, velocity)
                 if (paired.isEmpty()) showMessage(ctx.getString(R.string.pair_first)) else carousel = true
             }
-            is GestureResult.None -> Unit
+            is GestureResult.None -> sendBack(h, velocity)
         }
     }
 
@@ -204,8 +221,9 @@ fun DevicesScreen(
     val latestRelease = rememberUpdatedState<(Vec) -> Unit> { v -> release(v) }
     val callbacks = remember {
         object : DragCallbacks {
-            override fun start(item: ShareItem, at: Offset, lifted: Boolean) {
-                held = Held(item, at, at, lifted)
+            override fun start(item: ShareItem, at: Offset, lifted: Boolean, grab: Offset) {
+                returning = null
+                held = Held(item, at, at, lifted, grab)
                 if (lifted) haptics.pickup()
             }
             override fun move(at: Offset) {
@@ -219,60 +237,86 @@ fun DevicesScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { screen = it }) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                StatusChip(if (wifiOk) stringResource(R.string.on_wifi) else stringResource(R.string.no_wifi), wifiOk)
-            }
-            if (!nearbyGranted) Banner(stringResource(R.string.nearby_denied), stringResource(R.string.open_settings), onOpenPermission)
-            else if (!wifiOk) Banner(stringResource(R.string.no_wifi_banner), null, null)
+    val lifted = held?.takeIf { it.lifted }
+    val padRect = bounds[UP_ID]
+    val near = lifted != null && padRect != null &&
+        (lifted.current - padRect.center).getDistance() < padRect.width * 0.75f
 
-            // The big "flick here" target: an upward throw anywhere sends to this desktop.
-            Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                FlickTarget(
-                    device = up, wifiOk = wifiOk, active = held?.lifted == true,
-                    modifier = Modifier.size(196.dp).onGloballyPositioned { boundsOf(UP_ID, it) }
+    Box(Modifier.fillMaxSize().background(c.background).onGloballyPositioned { screen = it }) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            ScreenTitle(stringResource(R.string.app_name))
+            if (!nearbyGranted) Notice(stringResource(R.string.nearby_denied), stringResource(R.string.open_settings), onOpenPermission)
+            else if (!wifiOk) Notice(stringResource(R.string.no_wifi_banner))
+
+            Box(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+                LandingPad(
+                    device = up, wifiOk = wifiOk, armed = lifted != null && up != null, near = near,
+                    modifier = Modifier.size(208.dp).onGloballyPositioned { boundsOf(UP_ID, it) }
                         .semantics { contentDescription = "flick target" },
                     onClick = { if (up == null) onPair() },
                 )
             }
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.devices), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                if (paired.isEmpty()) Text(stringResource(R.string.no_devices), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                for (d in paired) DeviceRow(d, wifiOk, highlighted = held?.lifted == true,
-                    modifier = Modifier.onGloballyPositioned { boundsOf("row:${d.id}", it) })
-                TextButton(onClick = onPair) { Text(stringResource(R.string.pair_desktop)) }
+                SectionTitle(stringResource(R.string.desktops))
+                paired.forEachIndexed { i, d ->
+                    if (i > 0) Hairline(inset = 36.dp)
+                    val online = d.online && wifiOk
+                    ListRow(
+                        title = d.name,
+                        detail = statusText(d, wifiOk),
+                        detailColor = if (online) c.ready else c.graphite,
+                        leading = { StatusDot(online) },
+                        trailing = { if (up?.id == d.id) Icon(FlickIcons.Check, stringResource(R.string.throw_target), tint = c.ink, modifier = Modifier.size(20.dp)) },
+                        modifier = Modifier.onGloballyPositioned { boundsOf("row:${d.id}", it) },
+                        onClick = { repo.saveSettings(settings.copy(lastUsed = d.id, defaultTarget = d.id)) },
+                    )
+                }
+                if (paired.isNotEmpty()) Hairline(inset = 36.dp)
+                ListRow(
+                    title = stringResource(R.string.pair_desktop),
+                    leading = { Icon(FlickIcons.Plus, null, tint = c.flare, modifier = Modifier.size(20.dp)) },
+                    onClick = onPair,
+                )
+                Spacer(Modifier.height(12.dp))
             }
 
-            Hand(vm.items, callbacks, onPickPhoto, onPickFile, onWriteText,
-                hiddenKey = held?.takeIf { it.lifted }?.item?.key, coords = { screen })
-            Spacer(Modifier.height(8.dp))
+            Hand(vm.items, callbacks, hiddenKey = lifted?.item?.key ?: returning?.item?.key, coords = { screen })
+            Row(Modifier.padding(top = 12.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(stringResource(R.string.add_photo), FlickIcons.Photo, onClick = onPickPhoto)
+                Pill(stringResource(R.string.add_file), FlickIcons.File, onClick = onPickFile)
+                Pill(stringResource(R.string.add_text), FlickIcons.Text, onClick = onWriteText)
+            }
         }
 
-        AnimatedVisibility(carousel, enter = fadeIn(), exit = fadeOut()) {
-            Carousel(paired, wifiOk, onClose = { carousel = false }, onBounds = { id, c -> boundsOf("card:$id", c) })
+        AnimatedVisibility(carousel, enter = fadeIn(tween(160)), exit = fadeOut(tween(120))) {
+            Carousel(paired, wifiOk, onClose = { carousel = false }, onBounds = { id, coords -> boundsOf("card:$id", coords) })
         }
 
-        held?.takeIf { it.lifted }?.let { h -> Ghost(h.item, h.current) }
+        returning?.let { r -> ReturnGhost(r) { if (returning === r) returning = null } }
+        lifted?.let { h -> Ghost(h.item, h.current, h.grab) }
         FlightLayer(flights, cfg)
     }
 }
 
+@Composable
+private fun statusText(d: DeviceUi, wifiOk: Boolean): String = when {
+    d.online && wifiOk -> stringResource(R.string.ready)
+    d.revoked -> stringResource(R.string.removed_on_desktop)
+    else -> stringResource(R.string.not_reachable_cap)
+}
+
 interface DragCallbacks {
-    fun start(item: ShareItem, at: Offset, lifted: Boolean)
+    fun start(item: ShareItem, at: Offset, lifted: Boolean, grab: Offset)
     fun move(at: Offset)
     fun end(velocityX: Float, velocityY: Float)
     fun cancel()
 }
 
 /**
- * Pointer handling for a throwable item. Items in the tray are picked up with a long press;
- * the hand card (the item on top) can be thrown straight away.
+ * Pointer handling for a throwable item. Items in the tray are picked up with a long press; the
+ * hand card (the item on top) can be thrown straight away. `grab` is where on the item the finger
+ * landed, as a fraction of its size, so the ghost stays under the finger at the same spot.
  */
 fun Modifier.throwable(item: ShareItem, longPress: Boolean, cb: DragCallbacks, coords: () -> LayoutCoordinates?, self: () -> LayoutCoordinates?): Modifier =
     pointerInput(item.key, longPress) {
@@ -280,10 +324,11 @@ fun Modifier.throwable(item: ShareItem, longPress: Boolean, cb: DragCallbacks, c
             val s = coords(); val me = self()
             return if (s != null && me != null && s.isAttached && me.isAttached) s.localPositionOf(me, p) else p
         }
+        fun grabOf(p: Offset) = Offset((p.x / size.width).coerceIn(0f, 1f), (p.y / size.height).coerceIn(0f, 1f))
         val tracker = VelocityTracker()
         if (longPress) {
             detectDragGesturesAfterLongPress(
-                onDragStart = { p -> tracker.resetTracking(); cb.start(item, toScreen(p), lifted = true) },
+                onDragStart = { p -> tracker.resetTracking(); cb.start(item, toScreen(p), lifted = true, grab = grabOf(p)) },
                 onDrag = { change, _ -> tracker.addPointerInputChange(change); change.consume(); cb.move(toScreen(change.position)) },
                 onDragEnd = { val v = tracker.calculateVelocity(); cb.end(v.x, v.y) },
                 onDragCancel = { cb.cancel() },
@@ -293,7 +338,7 @@ fun Modifier.throwable(item: ShareItem, longPress: Boolean, cb: DragCallbacks, c
                 val down = awaitFirstDown()
                 tracker.resetTracking()
                 tracker.addPointerInputChange(down)
-                cb.start(item, toScreen(down.position), lifted = false)
+                cb.start(item, toScreen(down.position), lifted = false, grab = grabOf(down.position))
                 while (true) {
                     val ev = awaitPointerEvent()
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: run { cb.cancel(); return@awaitEachGesture }
@@ -311,203 +356,218 @@ fun Modifier.throwable(item: ShareItem, longPress: Boolean, cb: DragCallbacks, c
         }
     }
 
+// ---------------------------------------------------------------- landing pad
+
+/**
+ * The one bold element. At rest: a quiet disc with a hairline. Armed (an item is lifted): a flare
+ * ring and a soft glow. Near (the item is over it): the disc warms. Springs, no overshoot.
+ */
 @Composable
-private fun FlickTarget(device: DeviceUi?, wifiOk: Boolean, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val scale by animateFloatAsState(if (active) 1.06f else 1f, label = "targetScale")
+private fun LandingPad(device: DeviceUi?, wifiOk: Boolean, armed: Boolean, near: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = Flick.colors
+    val armedT by animateFloatAsState(if (armed) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow), label = "armed")
+    val nearT by animateFloatAsState(if (near) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium), label = "near")
+    val scale by animateFloatAsState(if (near) 1.05f else if (armed) 1.02f else 1f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), label = "padScale")
     val online = device?.online == true && wifiOk
-    Box(modifier.scale(scale).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.scale(scale).clip(CircleShape).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val ring = Brush.sweepGradient(listOf(FlickColors.Ember, FlickColors.Gold, FlickColors.Violet, FlickColors.Ember))
-            drawCircle(ring, radius = size.minDimension / 2 - 6.dp.toPx(), style = Stroke(width = if (active) 10.dp.toPx() else 6.dp.toPx()), alpha = if (online) 1f else 0.35f)
-            drawCircle(Brush.radialGradient(listOf(FlickColors.Ember.copy(alpha = if (active) 0.28f else 0.14f), Color.Transparent)), radius = size.minDimension / 2 - 12.dp.toPx())
+            val r = size.minDimension / 2
+            drawCircle(Brush.radialGradient(listOf(c.flare.copy(alpha = 0.16f * armedT), Color.Transparent), radius = r), radius = r)
+            drawCircle(c.surface, radius = r - 10.dp.toPx())
+            drawCircle(c.flareSoft.copy(alpha = nearT), radius = r - 10.dp.toPx())
+            drawCircle(c.hairline, radius = r - 10.dp.toPx(), style = Stroke(1.dp.toPx()))
+            if (armedT > 0.01f) drawCircle(c.flare.copy(alpha = armedT), radius = r - 10.dp.toPx(), style = Stroke(2.dp.toPx() * armedT))
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-            Text("↑", fontSize = 30.sp, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.flick_here), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(device?.name ?: stringResource(R.string.tap_to_pair), style = MaterialTheme.typography.bodyMedium,
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(36.dp)) {
+            Icon(FlickIcons.Throw, null, tint = if (online || device == null) c.flare else c.faint, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(device?.name ?: stringResource(R.string.pair_a_desktop_short), style = FlickType.name, color = c.ink,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-            if (device != null) Text(if (online) stringResource(R.string.online) else NOT_REACHABLE,
-                style = MaterialTheme.typography.labelSmall, color = if (online) FlickColors.Online else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                when {
+                    device == null -> stringResource(R.string.tap_to_pair)
+                    armed && online -> stringResource(R.string.throw_up_to_send)
+                    online -> stringResource(R.string.ready)
+                    else -> stringResource(R.string.not_reachable_cap)
+                },
+                style = FlickType.caption, color = if (online) c.graphite else c.faint, textAlign = TextAlign.Center, maxLines = 2,
+            )
         }
     }
 }
 
-@Composable
-private fun DeviceRow(d: DeviceUi, wifiOk: Boolean, highlighted: Boolean, modifier: Modifier) {
-    val online = d.online && wifiOk
-    Surface(
-        modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = if (highlighted && online) androidx.compose.foundation.BorderStroke(2.dp, FlickColors.Gold) else null,
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (online) FlickColors.Online else FlickColors.Offline))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(d.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (online) stringResource(R.string.online) else if (!wifiOk) NOT_REACHABLE else d.status,
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(if (d.platform == "linux") "desktop" else d.platform, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+// ---------------------------------------------------------------- carousel
 
 @Composable
 private fun Carousel(devs: List<DeviceUi>, wifiOk: Boolean, onClose: () -> Unit, onBounds: (String, LayoutCoordinates) -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.86f)).semantics { contentDescription = "device carousel" }) {
-        Column(Modifier.fillMaxWidth().padding(top = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.carousel_hint), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    val c = Flick.colors
+    Box(Modifier.fillMaxSize().background(c.background.copy(alpha = 0.94f)).semantics { contentDescription = "device carousel" }) {
+        Column(Modifier.fillMaxWidth().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.carousel_hint), style = FlickType.heading, color = c.ink)
+            Spacer(Modifier.height(6.dp))
+            Text(stringResource(R.string.carousel_sub), style = FlickType.caption, color = c.graphite)
+            Spacer(Modifier.height(28.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (d in devs) {
                     val online = d.online && wifiOk
-                    Surface(
-                        Modifier.size(132.dp).onGloballyPositioned { onBounds(d.id, it) }
-                            .semantics { contentDescription = "device card ${d.name}" },
-                        shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(2.dp, if (online) FlickColors.Gold else FlickColors.Offline),
+                    Column(
+                        Modifier.size(136.dp).clip(RoundedCornerShape(28.dp)).background(c.surface)
+                            .border(1.dp, if (online) c.flare.copy(alpha = 0.5f) else c.hairline, RoundedCornerShape(28.dp))
+                            .onGloballyPositioned { onBounds(d.id, it) }
+                            .semantics { contentDescription = "device card ${d.name}" }
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(12.dp).clip(CircleShape).background(if (online) FlickColors.Online else FlickColors.Offline))
-                            Spacer(Modifier.height(8.dp))
-                            Text(d.name, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-                            Text(if (online) stringResource(R.string.online) else NOT_REACHABLE, textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Icon(FlickIcons.Desktop, null, tint = if (online) c.ink else c.faint, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text(d.name, style = FlickType.name.copy(fontSize = FlickType.body.fontSize), color = c.ink, maxLines = 2,
+                            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+                        Text(if (online) stringResource(R.string.ready) else stringResource(R.string.offline_short), style = FlickType.caption,
+                            color = if (online) c.ready else c.faint)
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            TextButton(onClick = onClose) { Text(stringResource(R.string.close)) }
+            Spacer(Modifier.height(20.dp))
+            QuietButton(stringResource(R.string.close), color = c.graphite, onClick = onClose)
         }
     }
 }
 
-@Composable
-private fun Hand(
-    items: List<ShareItem>, cb: DragCallbacks, onPickPhoto: () -> Unit, onPickFile: () -> Unit, onWriteText: () -> Unit,
-    hiddenKey: String?, coords: () -> LayoutCoordinates?,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        if (items.isEmpty()) {
-            Surface(Modifier.fillMaxWidth().heightIn(min = 120.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.hand_empty), textAlign = TextAlign.Center, modifier = Modifier.padding(20.dp),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        } else {
-            val top = items.first()
-            var me by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            ItemCard(top, Modifier.fillMaxWidth().height(120.dp).alpha(if (hiddenKey == top.key) 0.25f else 1f)
-                .onGloballyPositioned { me = it }
-                .throwable(top, longPress = false, cb, coords) { me }
-                .semantics { contentDescription = "hand card" }, big = true)
-            if (items.size > 1) {
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (it in items.drop(1)) {
-                        var c by remember(it.key) { mutableStateOf<LayoutCoordinates?>(null) }
-                        ItemCard(it, Modifier.size(96.dp).alpha(if (hiddenKey == it.key) 0.25f else 1f)
-                            .onGloballyPositioned { lc -> c = lc }
-                            .throwable(it, longPress = true, cb, coords) { c }, big = false)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPickPhoto) { Text(stringResource(R.string.add_photo)) }
-            OutlinedButton(onClick = onPickFile) { Text(stringResource(R.string.add_file)) }
-            OutlinedButton(onClick = onWriteText) { Text(stringResource(R.string.add_text)) }
-        }
-    }
-}
+// ---------------------------------------------------------------- the hand
 
 @Composable
-fun ItemCard(item: ShareItem, modifier: Modifier, big: Boolean) {
-    Surface(modifier, shape = RoundedCornerShape(if (big) 20.dp else 16.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 3.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            when (item) {
-                is ShareItem.Files -> {
-                    val f = item.files.first()
-                    Thumb(item, Modifier.size(if (big) 92.dp else 70.dp).clip(RoundedCornerShape(12.dp)))
-                    if (big) {
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(if (item.files.size == 1) f.name else "${item.files.size} files", maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                            Text(Repository.human(item.files.sumOf { it.size }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(stringResource(R.string.throw_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-                is ShareItem.Text -> TextishCard("“", item.text, big)
-                is ShareItem.Link -> TextishCard("↗", item.url, big)
+private fun Hand(items: List<ShareItem>, cb: DragCallbacks, hiddenKey: String?, coords: () -> LayoutCoordinates?) {
+    val c = Flick.colors
+    if (items.isEmpty()) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).border(1.dp, c.hairline, RoundedCornerShape(24.dp)).padding(20.dp),
+        ) {
+            Text(stringResource(R.string.hand_empty_title), style = FlickType.name, color = c.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.hand_empty), style = FlickType.caption, color = c.graphite)
+        }
+        return
+    }
+    val top = items.first()
+    var me by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val hidden = hiddenKey == top.key
+    val alpha by animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 60 else 140), label = "handAlpha")
+    HandCard(
+        top,
+        Modifier.fillMaxWidth().alpha(alpha)
+            .onGloballyPositioned { me = it }
+            .throwable(top, longPress = false, cb, coords) { me }
+            .semantics { contentDescription = "hand card" },
+    )
+    if (items.size > 1) {
+        Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (it in items.drop(1)) {
+                var lc by remember(it.key) { mutableStateOf<LayoutCoordinates?>(null) }
+                Thumb(it, Modifier.size(56.dp).alpha(if (hiddenKey == it.key) 0f else 1f)
+                    .onGloballyPositioned { x -> lc = x }
+                    .throwable(it, longPress = true, cb, coords) { lc })
             }
         }
     }
 }
 
 @Composable
-private fun TextishCard(glyph: String, text: String, big: Boolean) {
-    Text(glyph, fontSize = if (big) 34.sp else 24.sp, color = MaterialTheme.colorScheme.primary)
-    Spacer(Modifier.width(8.dp))
-    Column {
-        Text(text, maxLines = if (big) 3 else 3, overflow = TextOverflow.Ellipsis, style = if (big) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall)
-        if (big) Text(stringResource(R.string.throw_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+private fun HandCard(item: ShareItem, modifier: Modifier) {
+    val c = Flick.colors
+    Row(
+        modifier.shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = c.ink.copy(alpha = 0.10f), spotColor = c.ink.copy(alpha = 0.14f))
+            .clip(RoundedCornerShape(24.dp)).background(c.raised).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumb(item, Modifier.size(56.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(itemTitle(item), style = FlickType.name, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(itemDetail(item), style = FlickType.caption, color = c.graphite, maxLines = 1)
+        }
+        Icon(FlickIcons.Up, null, tint = c.faint, modifier = Modifier.size(20.dp))
     }
 }
 
+private fun itemTitle(item: ShareItem): String = when (item) {
+    is ShareItem.Files -> if (item.files.size == 1) item.files[0].name else "${item.files.size} files"
+    is ShareItem.Text -> item.text.trim().replace(Regex("\\s+"), " ")
+    is ShareItem.Link -> item.url.removePrefix("https://").removePrefix("http://")
+}
+
 @Composable
-private fun Thumb(item: ShareItem.Files, modifier: Modifier) {
+private fun itemDetail(item: ShareItem): String = when (item) {
+    is ShareItem.Files -> stringResource(R.string.size_throw_hint, Repository.human(item.files.sumOf { it.size }))
+    is ShareItem.Text -> stringResource(R.string.text_throw_hint)
+    is ShareItem.Link -> stringResource(R.string.link_throw_hint)
+}
+
+private fun itemIcon(item: ShareItem): ImageVector = when (item) {
+    is ShareItem.Files -> if (item.files.first().mime.startsWith("image/")) FlickIcons.Photo else FlickIcons.File
+    is ShareItem.Text -> FlickIcons.Text
+    is ShareItem.Link -> FlickIcons.Link
+}
+
+/** Square thumbnail: the image itself for photos, otherwise a quiet tile with the item's icon. */
+@Composable
+private fun Thumb(item: ShareItem, modifier: Modifier) {
     val ctx = LocalContext.current
-    val src = item.files.first()
+    val c = Flick.colors
+    val src = (item as? ShareItem.Files)?.files?.first()
     val bmp by produceState<Bitmap?>(null, src) {
-        value = if (!src.mime.startsWith("image/")) null else withContext(Dispatchers.IO) {
+        value = if (src == null || !src.mime.startsWith("image/")) null else withContext(Dispatchers.IO) {
             runCatching {
                 if (src.uri != null) ctx.contentResolver.loadThumbnail(src.uri, Size(256, 256), null)
                 else android.graphics.BitmapFactory.decodeFile(src.file!!.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })
             }.getOrNull()
         }
     }
-    Box(modifier.background(Brush.linearGradient(listOf(FlickColors.Ember.copy(alpha = 0.25f), FlickColors.Violet.copy(alpha = 0.25f)))), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(c.background), contentAlignment = Alignment.Center) {
         val b = bmp
         if (b != null) Image(b.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else Text(src.name.substringAfterLast('.', "file").take(4).uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        else Icon(itemIcon(item), null, tint = c.graphite, modifier = Modifier.size(24.dp))
     }
 }
 
+/** The lifted item: a compact copy of the hand card that keeps the grab point under the finger. */
 @Composable
-private fun BoxScope.Ghost(item: ShareItem, at: Offset) {
+private fun BoxScope.Ghost(item: ShareItem, at: Offset, grab: Offset) {
     val d = LocalDensity.current
-    val w = with(d) { 120.dp.toPx() }
-    val h = with(d) { 84.dp.toPx() }
-    ItemCard(item, Modifier.offset { IntOffset((at.x - w / 2).roundToInt(), (at.y - h / 2).roundToInt()) }
-        .size(120.dp, 84.dp).shadow(14.dp, RoundedCornerShape(16.dp)).scale(1.04f)
-        .border(2.dp, FlickColors.Gold, RoundedCornerShape(16.dp)), big = false)
+    val w = with(d) { GhostWidth.toPx() }
+    val h = with(d) { GhostHeight.toPx() }
+    val lift by animateFloatAsState(1.04f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium), label = "lift")
+    GhostCard(item, Modifier.offset { IntOffset((at.x - w * grab.x).roundToInt(), (at.y - h * grab.y).roundToInt()) }.scale(lift))
 }
 
 @Composable
-private fun StatusChip(text: String, ok: Boolean) {
-    Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (ok) FlickColors.Online else FlickColors.Offline))
-        Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium)
+private fun ReturnGhost(r: Returning, onDone: () -> Unit) {
+    val d = LocalDensity.current
+    val w = with(d) { GhostWidth.toPx() }
+    val h = with(d) { GhostHeight.toPx() }
+    val pos = remember(r) { Animatable(r.from, Offset.VectorConverter) }
+    LaunchedEffect(r) {
+        // Momentum carried from the release, a little bounce because the gesture had momentum.
+        pos.animateTo(r.to, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow), initialVelocity = r.velocity)
+        onDone()
+    }
+    Box(Modifier.fillMaxSize()) {
+        GhostCard(r.item, Modifier.offset { IntOffset((pos.value.x - w * r.grab.x).roundToInt(), (pos.value.y - h * r.grab.y).roundToInt()) })
     }
 }
 
 @Composable
-fun Banner(text: String, action: String?, onAction: (() -> Unit)?) {
-    Surface(Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(Modifier.padding(12.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-            if (action != null && onAction != null) Button(onClick = onAction, modifier = Modifier.padding(top = 6.dp)) { Text(action) }
-        }
+private fun GhostCard(item: ShareItem, modifier: Modifier) {
+    val c = Flick.colors
+    Row(
+        modifier.size(GhostWidth, GhostHeight)
+            .shadow(18.dp, RoundedCornerShape(20.dp), ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.22f))
+            .clip(RoundedCornerShape(20.dp)).background(c.raised).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Thumb(item, Modifier.size(56.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(itemTitle(item), style = FlickType.caption.copy(fontWeight = FlickType.name.fontWeight), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

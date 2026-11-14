@@ -19,15 +19,13 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,9 +35,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.launch
@@ -170,14 +178,15 @@ fun textItem(text: String): ShareItem {
     return if (Proto.validUrl(t) && !t.contains(' ')) ShareItem.Link(t) else ShareItem.Text(text)
 }
 
-private enum class Tab(val route: String, val label: Int, val icon: Int) {
-    Devices("devices", R.string.tab_devices, R.drawable.ic_tab_devices),
-    Activity("activity", R.string.tab_activity, R.drawable.ic_tab_activity),
-    Settings("settings", R.string.tab_settings, R.drawable.ic_tab_settings),
+private enum class Tab(val route: String, val label: Int) {
+    Devices("devices", R.string.tab_devices),
+    Activity("activity", R.string.tab_activity),
+    Settings("settings", R.string.tab_settings),
 }
 
 @Composable
 private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRequest: String?, onTabConsumed: () -> Unit, openPermissionSettings: () -> Unit) {
+    val c = Flick.colors
     var tab by remember { mutableStateOf(Tab.Devices) }
     var pairing by remember { mutableStateOf(false) }
     var writing by remember { mutableStateOf(false) }
@@ -190,13 +199,14 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
     val show: (String) -> Unit = { msg -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
 
     LaunchedEffect(tabRequest) {
-        tabRequest?.let { r -> Tab.entries.firstOrNull { it.route == r }?.let { tab = it }; onTabConsumed() }
+        tabRequest?.let { r -> Tab.entries.firstOrNull { it.route == r }?.let { tab = it; pairing = false }; onTabConsumed() }
     }
     LaunchedEffect(Unit) {
         app.repo.events.collect { e ->
             if (e is org.flick.android.net.UiEvent.Paired) show(app.getString(R.string.paired_with, e.name))
         }
     }
+    BackHandler(enabled = pairing) { pairing = false }
 
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
         if (uris.isNotEmpty()) runCatching { vm.add(ShareItem.Files(uris.map(app.repo::sourceFor))) }
@@ -206,32 +216,49 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snack) },
-        bottomBar = {
-            if (!pairing) NavigationBar {
-                for (t in Tab.entries) NavigationBarItem(
-                    selected = tab == t, onClick = { tab = t },
-                    icon = { Icon(ImageVector.vectorResource(t.icon), null) },
-                    label = { Text(stringResource(t.label)) },
-                )
+        containerColor = c.background,
+        snackbarHost = {
+            SnackbarHost(snack) { data ->
+                Snackbar(data, containerColor = c.ink, contentColor = c.background, shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp))
             }
         },
+        bottomBar = {
+            if (!pairing) TabBar(
+                listOf(
+                    TabSpec(Tab.Devices.route, stringResource(Tab.Devices.label), FlickIcons.Throw),
+                    TabSpec(Tab.Activity.route, stringResource(Tab.Activity.label), FlickIcons.Activity),
+                    TabSpec(Tab.Settings.route, stringResource(Tab.Settings.label), FlickIcons.Settings),
+                ),
+                selected = tab.route,
+                onSelect = { r -> Tab.entries.firstOrNull { it.route == r }?.let { tab = it } },
+            )
+        },
     ) { pad ->
-        val mod = Modifier.fillMaxSize().padding(pad)
-        androidx.compose.foundation.layout.Box(mod) {
-            when {
-                pairing -> PairScreen(app.repo, onDone = { pairing = false }, showMessage = show)
-                tab == Tab.Devices -> DevicesScreen(
-                    app.repo, vm, app.gesture, reduceMotion = settings.reduceMotion || systemReduce, nearbyGranted = nearbyGranted,
-                    onPair = { pairing = true },
-                    onPickPhoto = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                    onPickFile = { file.launch(arrayOf("*/*")) },
-                    onWriteText = { writing = true },
-                    onOpenPermission = openPermissionSettings,
-                    showMessage = show,
-                )
-                tab == Tab.Activity -> ActivityScreen(app.repo)
-                else -> SettingsScreen(app.repo, nearbyGranted, openPermissionSettings)
+        Box(Modifier.fillMaxSize().padding(pad)) {
+            // Tabs swap with a short crossfade: frequent, so fast and without movement.
+            Crossfade(tab, animationSpec = tween(140), label = "tabs") { t ->
+                when (t) {
+                    Tab.Devices -> DevicesScreen(
+                        app.repo, vm, app.gesture, reduceMotion = settings.reduceMotion || systemReduce, nearbyGranted = nearbyGranted,
+                        onPair = { pairing = true },
+                        onPickPhoto = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                        onPickFile = { file.launch(arrayOf("*/*")) },
+                        onWriteText = { writing = true },
+                        onOpenPermission = openPermissionSettings,
+                        showMessage = show,
+                    )
+                    Tab.Activity -> ActivityScreen(app.repo)
+                    Tab.Settings -> SettingsScreen(app.repo, nearbyGranted, openPermissionSettings)
+                }
+            }
+            // Pairing comes in from the right and leaves the same way.
+            AnimatedVisibility(
+                pairing,
+                enter = slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } + fadeIn(tween(180)),
+                exit = slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(140)),
+            ) {
+                PairScreen(app.repo, onDone = { pairing = false }, showMessage = show)
             }
         }
     }
@@ -240,10 +267,22 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
         var text by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { writing = false },
-            title = { Text(stringResource(R.string.text_title)) },
-            text = { OutlinedTextField(text, { text = it }, minLines = 3, placeholder = { Text(stringResource(R.string.text_placeholder)) }) },
-            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { vm.add(textItem(text)); writing = false }) { Text(stringResource(R.string.add_to_hand)) } },
-            dismissButton = { TextButton(onClick = { writing = false }) { Text(stringResource(R.string.cancel)) } },
+            containerColor = c.surface,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(stringResource(R.string.text_title), style = FlickType.heading, color = c.ink) },
+            text = {
+                OutlinedTextField(
+                    text, { text = it }, minLines = 3, placeholder = { Text(stringResource(R.string.text_placeholder), color = c.faint) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.ink, unfocusedBorderColor = c.hairline, cursorColor = c.flare),
+                )
+            },
+            confirmButton = {
+                QuietButton(stringResource(R.string.add_to_hand), color = if (text.isNotBlank()) c.flare else c.faint) {
+                    if (text.isNotBlank()) { vm.add(textItem(text)); writing = false }
+                }
+            },
+            dismissButton = { QuietButton(stringResource(R.string.cancel), color = c.graphite) { writing = false } },
         )
     }
 }

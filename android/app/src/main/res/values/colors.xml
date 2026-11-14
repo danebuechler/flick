@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="flick_ink">#0F1218</color>
-    <color name="flick_ember">#FF5A36</color>
-    <color name="flick_gold">#FFC24B</color>
+    <color name="flick_bg">#F3F5F8</color>
+    <color name="flick_flare">#FF4D2E</color>
+    <color name="flick_night">#0F1726</color>
 </resources>

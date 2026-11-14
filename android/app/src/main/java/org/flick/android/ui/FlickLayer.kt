@@ -109,7 +109,7 @@ private fun DrawScope.drawTrail(f: Flight, cfg: GestureConfig, t: Float, widthSc
     }
     val head = arcPoint(f.from, f.to, cfg.arcHeightRatio, t)
     val brush = Brush.linearGradient(
-        colors = listOf(Color.Transparent, FlickColors.Ember.copy(alpha = alpha), FlickColors.Gold.copy(alpha = alpha), Color.White.copy(alpha = alpha)),
+        colors = listOf(Color.Transparent, f.color.copy(alpha = alpha * 0.55f), f.color.copy(alpha = alpha), Color.White.copy(alpha = alpha)),
         start = tail, end = head,
     )
     drawPath(path, brush, style = Stroke(width = 6.dp.toPx() * widthScale, cap = StrokeCap.Round))
@@ -118,6 +118,6 @@ private fun DrawScope.drawTrail(f: Flight, cfg: GestureConfig, t: Float, widthSc
 private fun DrawScope.drawPulse(f: Flight, p: Float) {
     if (p <= 0f || p >= 1f) return
     val r = 14.dp.toPx() + 42.dp.toPx() * p
-    drawCircle(FlickColors.Gold.copy(alpha = 1f - p), radius = r, center = f.to, style = Stroke(width = 4.dp.toPx() * (1f - p) + 1f))
-    drawCircle(FlickColors.Ember.copy(alpha = 0.35f * (1f - p)), radius = r * 0.6f, center = f.to)
+    drawCircle(f.color.copy(alpha = 1f - p), radius = r, center = f.to, style = Stroke(width = 3.dp.toPx() * (1f - p) + 1f))
+    drawCircle(f.color.copy(alpha = 0.18f * (1f - p)), radius = r * 0.7f, center = f.to)
 }

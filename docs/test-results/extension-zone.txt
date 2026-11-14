@@ -15,4 +15,17 @@ ok   url
 ok   text
 ok   empty
 ok   url with spaces is text
-17/17 passed
+ok   stale highlight loses to a newer copy
+ok   newer highlight wins over an older copy
+ok   empty highlight never wins
+ok   unknown times prefer the clipboard
+ok   dragging beats everything
+ok   copied files from the file manager
+ok   copied image
+ok   files beat an image
+ok   label for one file decodes the name
+ok   label for a link drops the scheme
+ok   label for text is quoted and short
+ok   fast drag into the edge is a flick (committed only at the edge)
+ok   slow drag into the edge is not
+30/30 passed

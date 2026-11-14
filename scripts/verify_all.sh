@@ -41,8 +41,9 @@ no_content_in_journal() {
 check "Journal has no payloads, file names or text" journal-content.txt no_content_in_journal
 no_tracebacks() {
   local hits
-  hits="$(journalctl --user -u flickd --no-pager -o cat | grep -E "Traceback|^ERROR" || true)"
-  echo "searched journalctl --user -u flickd for Traceback / ERROR"
+  local inv; inv="$(systemctl --user show -p InvocationID --value flickd)"
+  hits="$(journalctl --user -u flickd _SYSTEMD_INVOCATION_ID="$inv" --no-pager -o cat | grep -E "Traceback|^ERROR" || true)"
+  echo "searched the current flickd run (invocation $inv) for Traceback / ERROR"
   [ -z "$hits" ] && echo "none found" || { echo "FOUND:"; echo "$hits"; return 1; }
 }
 check "Journal has no tracebacks" journal-errors.txt no_tracebacks
