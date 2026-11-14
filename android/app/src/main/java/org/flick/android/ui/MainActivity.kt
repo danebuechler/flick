@@ -1,0 +1,234 @@
+package org.flick.android.ui
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import kotlinx.coroutines.launch
+import org.flick.android.BuildConfig
+import org.flick.android.FlickApp
+import org.flick.android.R
+import org.flick.android.net.ShareItem
+import org.flick.android.net.Source
+import org.flick.android.proto.Proto
+import java.io.File
+
+/** Items waiting in the hand to be flicked. */
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    val items = mutableStateListOf<ShareItem>()
+    fun add(item: ShareItem) { items.add(0, item) }
+    fun remove(item: ShareItem) { items.removeAll { it.key == item.key } }
+    fun restore(item: ShareItem) { if (items.none { it.key == item.key }) items.add(0, item) }
+}
+
+class MainActivity : ComponentActivity() {
+    private val vm: MainViewModel by viewModels()
+    private var tabRequest by mutableStateOf<String?>(null)
+    private var nearbyGranted by mutableStateOf(true)
+
+    private val nearbyPermissions: Array<String>
+        get() = buildList {
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            if (Build.VERSION.SDK_INT >= 37) add("android.permission.ACCESS_LOCAL_NETWORK")
+        }.toTypedArray()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as FlickApp
+        if (savedInstanceState == null) handleIntent(intent)
+        nearbyGranted = checkNearby()
+        setContent {
+            FlickTheme {
+                val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+                    nearbyGranted = checkNearby()
+                    Log.i("Flick", "permissions: nearby=${nearbyGranted} notifications=${res[Manifest.permission.POST_NOTIFICATIONS]}")
+                    if (nearbyGranted) app.repo.restartDiscovery()
+                }
+                LaunchedEffect(Unit) {
+                    val wanted = nearbyPermissions.toMutableList()
+                    if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+                    val missing = wanted.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                    if (missing.isNotEmpty()) ask.launch(missing.toTypedArray())
+                }
+                Root(app, vm, nearbyGranted, tabRequest, onTabConsumed = { tabRequest = null }, openPermissionSettings = ::openAppSettings)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val was = nearbyGranted
+        nearbyGranted = checkNearby()
+        if (!was && nearbyGranted) (application as FlickApp).repo.restartDiscovery()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun checkNearby() = nearbyPermissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+
+    private fun openAppSettings() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        val repo = (application as FlickApp).repo
+        intent.getStringExtra("tab")?.let { tabRequest = it }
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                when {
+                    uri != null -> runCatching { vm.add(ShareItem.Files(listOf(repo.sourceFor(uri)))) }
+                    text != null -> vm.add(textItem(text))
+                }
+                tabRequest = "devices"
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                @Suppress("DEPRECATION")
+                val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                if (uris.isNotEmpty()) runCatching { vm.add(ShareItem.Files(uris.map(repo::sourceFor))) }
+                tabRequest = "devices"
+            }
+        }
+        // Debug builds only: create a test file inside Flick's own cache (used by the adb tests).
+        if (BuildConfig.DEBUG && intent.hasExtra("debug_generate_mb")) {
+            val mb = intent.getIntExtra("debug_generate_mb", 5).coerceIn(1, 1024)
+            val f = File(cacheDir, "flick-test-${mb}mb.bin")
+            if (!f.exists() || f.length() != mb * 1048576L) {
+                val rnd = java.security.SecureRandom()
+                val buf = ByteArray(1 shl 20)
+                f.outputStream().use { out -> repeat(mb) { rnd.nextBytes(buf); out.write(buf) } }
+            }
+            vm.add(ShareItem.Files(listOf(Source(null, f, f.name, f.length(), "application/octet-stream"))))
+            Log.i("Flick", "debug: staged generated test file of $mb MiB")
+            tabRequest = "devices"
+        }
+    }
+}
+
+fun textItem(text: String): ShareItem {
+    val t = text.trim()
+    return if (Proto.validUrl(t) && !t.contains(' ')) ShareItem.Link(t) else ShareItem.Text(text)
+}
+
+private enum class Tab(val route: String, val label: Int, val icon: Int) {
+    Devices("devices", R.string.tab_devices, R.drawable.ic_tab_devices),
+    Activity("activity", R.string.tab_activity, R.drawable.ic_tab_activity),
+    Settings("settings", R.string.tab_settings, R.drawable.ic_tab_settings),
+}
+
+@Composable
+private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRequest: String?, onTabConsumed: () -> Unit, openPermissionSettings: () -> Unit) {
+    var tab by remember { mutableStateOf(Tab.Devices) }
+    var pairing by remember { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val settings by app.repo.settings.collectAsStateCompat()
+    val systemReduce = remember {
+        Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val show: (String) -> Unit = { msg -> scope.launch { snack.currentSnackbarData?.dismiss(); snack.showSnackbar(msg) } }
+
+    LaunchedEffect(tabRequest) {
+        tabRequest?.let { r -> Tab.entries.firstOrNull { it.route == r }?.let { tab = it }; onTabConsumed() }
+    }
+    LaunchedEffect(Unit) {
+        app.repo.events.collect { e ->
+            if (e is org.flick.android.net.UiEvent.Paired) show(app.getString(R.string.paired_with, e.name))
+        }
+    }
+
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) { uris ->
+        if (uris.isNotEmpty()) runCatching { vm.add(ShareItem.Files(uris.map(app.repo::sourceFor))) }
+    }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) runCatching { vm.add(ShareItem.Files(uris.map(app.repo::sourceFor))) }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        bottomBar = {
+            if (!pairing) NavigationBar {
+                for (t in Tab.entries) NavigationBarItem(
+                    selected = tab == t, onClick = { tab = t },
+                    icon = { Icon(ImageVector.vectorResource(t.icon), null) },
+                    label = { Text(stringResource(t.label)) },
+                )
+            }
+        },
+    ) { pad ->
+        val mod = Modifier.fillMaxSize().padding(pad)
+        androidx.compose.foundation.layout.Box(mod) {
+            when {
+                pairing -> PairScreen(app.repo, onDone = { pairing = false }, showMessage = show)
+                tab == Tab.Devices -> DevicesScreen(
+                    app.repo, vm, app.gesture, reduceMotion = settings.reduceMotion || systemReduce, nearbyGranted = nearbyGranted,
+                    onPair = { pairing = true },
+                    onPickPhoto = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                    onPickFile = { file.launch(arrayOf("*/*")) },
+                    onWriteText = { writing = true },
+                    onOpenPermission = openPermissionSettings,
+                    showMessage = show,
+                )
+                tab == Tab.Activity -> ActivityScreen(app.repo)
+                else -> SettingsScreen(app.repo, nearbyGranted, openPermissionSettings)
+            }
+        }
+    }
+
+    if (writing) {
+        var text by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { writing = false },
+            title = { Text(stringResource(R.string.text_title)) },
+            text = { OutlinedTextField(text, { text = it }, minLines = 3, placeholder = { Text(stringResource(R.string.text_placeholder)) }) },
+            confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { vm.add(textItem(text)); writing = false }) { Text(stringResource(R.string.add_to_hand)) } },
+            dismissButton = { TextButton(onClick = { writing = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
