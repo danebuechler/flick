@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "flick/frame.schema.json",
+  "title": "Flick control frame (protocol v1)",
+  "type": "object",
+  "required": ["type", "id", "from", "to", "timestamp", "payload"],
+  "properties": {
+    "type": {"enum": ["hello","pair_request","pair_confirm","offer","accept","decline","chunk","done","cancel","ping","text","url","device_list","error"]},
+    "id": {"$ref": "#/$defs/uuid"},
+    "from": {"$ref": "#/$defs/uuid"},
+    "to": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+    "timestamp": {"type": "integer", "minimum": 0},
+    "payload": {"type": "object"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "hello"}}}, "then": {"properties": {"payload": {"$ref": "#/$defs/hello"}}}},
+    {"if": {"properties": {"type": {"const": "pair_request"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["nonce"], "properties": {"nonce": {"$ref": "#/$defs/b64_32"}}}}}},
+    {"if": {"properties": {"type": {"const": "pair_confirm"}}}, "then": {"properties": {"payload": {"$ref": "#/$defs/pair_confirm"}}}},
+    {"if": {"properties": {"type": {"const": "offer"}}}, "then": {"properties": {"payload": {"$ref": "#/$defs/offer"}}}},
+    {"if": {"properties": {"type": {"const": "accept"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["transfer_id", "resume"], "properties": {"transfer_id": {"$ref": "#/$defs/uuid"}, "resume": {"type": "array", "items": {"type": "object", "required": ["index", "offset"], "properties": {"index": {"type": "integer", "minimum": 0}, "offset": {"type": "integer", "minimum": 0}}}}}}}}},
+    {"if": {"properties": {"type": {"const": "decline"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["transfer_id", "reason"], "properties": {"transfer_id": {"$ref": "#/$defs/uuid"}, "reason": {"enum": ["user", "busy", "too_large", "no_space", "timeout"]}}}}}},
+    {"if": {"properties": {"type": {"const": "chunk"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["transfer_id", "index", "received"], "properties": {"transfer_id": {"$ref": "#/$defs/uuid"}, "index": {"type": "integer", "minimum": 0}, "received": {"type": "integer", "minimum": 0}}}}}},
+    {"if": {"properties": {"type": {"const": "done"}}}, "then": {"properties": {"payload": {"type": "object", "properties": {"transfer_id": {"$ref": "#/$defs/uuid"}, "ref": {"$ref": "#/$defs/uuid"}, "index": {"type": "integer", "minimum": 0}, "size": {"type": "integer", "minimum": 0}, "sha256": {"$ref": "#/$defs/hex64"}, "status": {"enum": ["verified", "hash_mismatch", "delivered"]}}}}}},
+    {"if": {"properties": {"type": {"const": "cancel"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["transfer_id", "reason"], "properties": {"transfer_id": {"$ref": "#/$defs/uuid"}, "reason": {"enum": ["user", "protocol", "io", "revoked"]}}}}}},
+    {"if": {"properties": {"type": {"const": "ping"}}}, "then": {"properties": {"payload": {"type": "object", "properties": {"reply_to": {"$ref": "#/$defs/uuid"}}}}}},
+    {"if": {"properties": {"type": {"const": "text"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string", "maxLength": 49152}}}}}},
+    {"if": {"properties": {"type": {"const": "url"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string", "maxLength": 8192, "pattern": "^(https?:|mailto:)"}}}}}},
+    {"if": {"properties": {"type": {"const": "device_list"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["devices"], "properties": {"devices": {"type": "array", "items": {"$ref": "#/$defs/device"}}}}}}},
+    {"if": {"properties": {"type": {"const": "error"}}}, "then": {"properties": {"payload": {"type": "object", "required": ["code", "message"], "properties": {"code": {"enum": ["incompatible_version", "not_paired", "pairing_failed", "code_expired", "unknown_type", "bad_frame", "bad_url", "unknown_transfer", "internal"]}, "message": {"type": "string"}, "ref": {"type": "string"}}}}}}
+  ],
+  "$defs": {
+    "uuid": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "hex64": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "b64_32": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+    "b64_16": {"type": "string", "pattern": "^[A-Za-z0-9_-]{22}$"},
+    "hello": {
+      "type": "object",
+      "required": ["protocol", "min_protocol", "name", "platform", "app_version", "fingerprint", "xpub"],
+      "properties": {
+        "protocol": {"type": "integer", "minimum": 1},
+        "min_protocol": {"type": "integer", "minimum": 1},
+        "name": {"type": "string", "minLength": 1, "maxLength": 63},
+        "platform": {"enum": ["linux", "android"]},
+        "app_version": {"type": "string"},
+        "fingerprint": {"$ref": "#/$defs/hex64"},
+        "xpub": {"$ref": "#/$defs/b64_32"},
+        "challenge": {"$ref": "#/$defs/b64_32"},
+        "proof": {"$ref": "#/$defs/b64_32"}
+      }
+    },
+    "pair_confirm": {
+      "type": "object",
+      "required": ["stage"],
+      "properties": {
+        "stage": {"enum": ["commit", "reveal", "result"]},
+        "round": {"type": "integer", "minimum": 0, "maximum": 19},
+        "commit": {"$ref": "#/$defs/b64_32"},
+        "nonce": {"$ref": "#/$defs/b64_16"},
+        "ok": {"type": "boolean"},
+        "mac": {"$ref": "#/$defs/b64_32"}
+      }
+    },
+    "offer": {
+      "type": "object",
+      "required": ["transfer_id", "files", "total_size"],
+      "properties": {
+        "transfer_id": {"$ref": "#/$defs/uuid"},
+        "total_size": {"type": "integer", "minimum": 0},
+        "files": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {
+          "type": "object", "required": ["index", "name", "size", "sha256"],
+          "properties": {"index": {"type": "integer", "minimum": 0}, "name": {"type": "string", "minLength": 1, "maxLength": 1024}, "size": {"type": "integer", "minimum": 0}, "mime": {"type": "string"}, "sha256": {"$ref": "#/$defs/hex64"}}
+        }}
+      }
+    },
+    "device": {
+      "type": "object",
+      "required": ["id", "name", "platform"],
+      "properties": {"id": {"$ref": "#/$defs/uuid"}, "name": {"type": "string"}, "platform": {"enum": ["linux", "android"]}, "host": {"type": "string"}, "port": {"type": "integer"}, "paired": {"type": "boolean"}, "online": {"type": "boolean"}}
+    }
+  }
+}

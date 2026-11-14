@@ -1,0 +1,40 @@
+{
+  "$comment": "Flick gesture thresholds. Shared by the Android app (copied into assets at build time) and the GNOME extension (copied into the extension directory). Units: px, px/s, degrees, ms.",
+  "version": 1,
+  "flick": {
+    "min_velocity_px_s": 1400,
+    "max_angle_deg": 35,
+    "min_travel_px": 60
+  },
+  "drop": {
+    "target_radius_px": 120
+  },
+  "phone": {
+    "pickup_long_press_ms": 400,
+    "up_direction_deg": 270,
+    "carousel_trigger_deg": 35,
+    "velocity_tracker_units_ms": 1000
+  },
+  "animation": {
+    "arc_duration_ms": 420,
+    "arc_height_ratio": 0.28,
+    "trail_length": 14,
+    "trail_blur_px": 6,
+    "landing_pulse_ms": 180,
+    "reduced_motion_fade_ms": 200
+  },
+  "haptics": {
+    "pickup": "light_tick",
+    "sent": "medium_tick",
+    "error": "error_buzz"
+  },
+  "desktop_zone": {
+    "edge": "top",
+    "min_velocity_px_s": 1400,
+    "max_angle_deg": 35,
+    "min_travel_px": 60,
+    "sample_window_ms": 80,
+    "cooldown_ms": 1200,
+    "highlight_distance_px": 48
+  }
+}
