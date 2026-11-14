@@ -3,9 +3,9 @@
 .flick-device-online { color: #ecedf2; }
 .flick-device-offline { color: #8a8f98; }
 .flick-pair-code {
-  font-size: 26pt;
+  font-size: 22pt;
   font-weight: 800;
-  letter-spacing: 4px;
+  letter-spacing: 2px;
   color: #ffc24b;
 }
 .flick-pair-hint { font-size: 9pt; color: #b7bdc8; }

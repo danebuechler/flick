@@ -7,6 +7,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/scripts/lib_adb.sh"
 pick_serial || exit 1
 OUT="$ROOT/docs/test-results/android-instrumented.txt"
+if flickd status --json | grep -q '"pairing_active": true'; then
+  echo "flickd has a pairing code active (you may be pairing); rerun when you are done." >&2
+  exit 1
+fi
 TMP="$(mktemp)"
 flickd pair > "$TMP" 2>&1 &
 PAIR_PID=$!

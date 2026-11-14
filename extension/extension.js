@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Meta from 'gi://Meta';
+import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -78,10 +79,13 @@ class FlickIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(this._pairItem);
         this._code = new PopupMenu.PopupMenuItem('', {reactive: false});
         this._code.label.add_style_class_name('flick-pair-code');
+        // The code must never be ellipsized; let the menu grow to fit it.
+        this._code.label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this._code.visible = false;
         this.menu.addMenuItem(this._code);
         this._codeHint = new PopupMenu.PopupMenuItem('', {reactive: false});
         this._codeHint.label.add_style_class_name('flick-pair-hint');
+        this._codeHint.label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this._codeHint.visible = false;
         this.menu.addMenuItem(this._codeHint);
     }
@@ -719,6 +723,18 @@ export default class FlickExtension extends Extension {
                 const clip = St.Clipboard.get_default();
                 clip.set_text(St.ClipboardType.PRIMARY, '');
                 clip.set_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', new GLib.Bytes(new TextEncoder().encode(uris)));
+            },
+            CodeLabelEllipsized: () => {
+                const ind = this._indicator;
+                ind.showCode('324012', 'Type this on the other device · 120s · 192.168.1.37:35807');
+                ind.menu.open(false);
+                ind._code.label.get_preferred_width(-1); // force layout
+                const ellipsized = ind._code.label.clutter_text.get_layout().is_ellipsized() ||
+                    ind._codeHint.label.clutter_text.get_layout().is_ellipsized();
+                const text = ind._code.label.clutter_text.get_layout().get_text();
+                ind.menu.close(false);
+                ind.showCode(null);
+                return JSON.stringify({ellipsized, text});
             },
             GetState: () => JSON.stringify({
                 daemon: !!this._proxy?.g_name_owner, devices: this._devices, target: this._target()?.id ?? null,

@@ -54,7 +54,16 @@ inner() {
   echo "$st" | grep -q '"daemon":true' && r PASS "extension sees nested flickd over D-Bus" || r FAIL "extension does not see flickd: $st"
   echo "$st" | grep -q '"barrier":true' && r PASS "Meta.Barrier flick zone created" || r FAIL "no barrier"
 
+  sleep 1
+  lbl="$(T CodeLabelEllipsized)"; echo "  pairing code label -> $lbl"
+  echo "$lbl" | grep -q '"ellipsized":false' && echo "$lbl" | grep -q '324 012' && r PASS "pairing code shows in full in the menu" || r FAIL "pairing code label: $lbl"
+
   # Pair nested flickd (initiator) with the real flickd (shows the code) over the LAN.
+  # Never take over a pairing you are doing yourself: starting a new code replaces yours.
+  if DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" status --json | grep -q '"pairing_active": true'; then
+    r FAIL "your flickd has a pairing code active; rerun after you finish pairing"
+    kill $SPID $FPID 2>/dev/null; return 1
+  fi
   tmp="$WORK/pair.out"
   DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" pair > "$tmp" 2>&1 &
   for _ in $(seq 1 20); do grep -q "Manual address" "$tmp" && break; sleep 0.3; done
