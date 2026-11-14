@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Phone end-to-end tests over adb (Flick app + local flickd). Writes evidence to docs/test-results/.
+#
+#   scripts/phone_e2e.sh text        text and link both ways
+#   scripts/phone_e2e.sh files       5 MB each way, then 200 MB each way
+#   scripts/phone_e2e.sh resume      200 MB phone -> desktop, flickd restarted mid-transfer
+#   scripts/phone_e2e.sh flick       input swipe above and below 1400 px/s
+#   scripts/phone_e2e.sh all
+#
+# Phone safety: only the Flick app is driven. Test files are generated inside Flick's own cache
+# (debug build extra `debug_generate_mb`), never pushed to shared storage. Files the desktop sends
+# land in Downloads/Flick, which is Flick's normal receive location.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT/scripts/lib_adb.sh"
+pick_serial || exit 1
+A() { "$ADB" -s "$SERIAL" "$@"; }
+PKG=org.flick.android
+OUT="$ROOT/docs/test-results/phone-e2e.txt"
+WORK="${FLICK_TEST_DIR:-$(mktemp -d)}"
+DL="$(flickd status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"]["download_dir"])')"
+PHONE="$(flickd status --json | python3 -c 'import json,sys;d=[x for x in json.load(sys.stdin)["devices"] if x["platform"]=="android" and x["paired"]];print(d[0]["name"] if d else "")')"
+pass=0; fail=0
+log() { echo "$*" | tee -a "$OUT"; }
+result() { if [ "$1" = PASS ]; then pass=$((pass+1)); else fail=$((fail+1)); fi; log "[$1] $2"; }
+
+ui_bounds() { # center of the element whose content-desc is $1
+  A exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" \
+    | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | sed 's/\]\[/,/; s/[][]//g' | tr ',' ' ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}'
+}
+
+open_devices() { A shell am start -n $PKG/.ui.MainActivity --es tab devices >/dev/null 2>&1; sleep 2; }
+
+flick_up() { # swipe the hand card upward: $1 distance px, $2 duration ms
+  local c; c="$(ui_bounds 'hand card')"
+  [ -z "$c" ] && { log "hand card not found"; return 1; }
+  set -- "$1" "$2" $c
+  A shell input swipe "$3" "$4" "$3" $(( $4 - $1 )) "$2"
+}
+
+stage_generated() { # $1 MiB
+  A shell am start -n $PKG/.ui.MainActivity --ei debug_generate_mb "$1" >/dev/null 2>&1
+  for _ in $(seq 1 60); do
+    A logcat -d -s Flick:I | grep -q "staged generated test file of $1 MiB" && break; sleep 1
+  done
+  sleep 2
+}
+
+phone_sha() { A shell run-as $PKG sha256sum "cache/$1" 2>/dev/null | awk '{print $1}'; }
+
+wait_log() { # wait until logcat has $1 (regex), up to $2 s
+  for _ in $(seq 1 "$2"); do A logcat -d -s Flick:* | grep -qE "$1" && return 0; sleep 1; done; return 1
+}
+
+crash_check() {
+  local c; c="$(A logcat -d -s AndroidRuntime:E | grep -c 'FATAL EXCEPTION' || true)"
+  if [ "$c" -gt 0 ]; then result FAIL "fatal exception in logcat"; A logcat -d -s AndroidRuntime:E | tail -30 | tee -a "$OUT"; fi
+}
+
+newest_in_dl() { ls -t "$DL" 2>/dev/null | grep -v '^\.' | head -1; }
+
+t_text() {
+  log "== text and links =="
+  A logcat -c
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'e2e text from phone $$'" -n $PKG/.ui.MainActivity >/dev/null
+  sleep 4; flick_up 800 150
+  sleep 3
+  if flickd inbox | grep -q "e2e text from phone $$"; then result PASS "phone -> desktop text"; else result FAIL "phone -> desktop text"; fi
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://example.org/e2e-$$" -n $PKG/.ui.MainActivity >/dev/null
+  sleep 4; flick_up 800 150; sleep 3
+  if flickd inbox | grep -q "url from .*https://example.org/e2e-$$"; then result PASS "phone -> desktop link"; else result FAIL "phone -> desktop link"; fi
+  A logcat -c
+  flickd send --text "e2e text from desktop $$" --to "$PHONE" | tee -a "$OUT"
+  flickd send --url "https://example.org/desk-$$" --to "$PHONE" | tee -a "$OUT"
+  sleep 1
+  if A logcat -d -s Flick:* | grep -q "text .* received"; then result PASS "desktop -> phone text"; else result FAIL "desktop -> phone text"; fi
+  if A logcat -d -s Flick:* | grep -q "url .* received"; then result PASS "desktop -> phone link"; else result FAIL "desktop -> phone link"; fi
+  crash_check
+}
+
+send_phone_to_desktop() { # $1 MiB ; returns via globals
+  local mb="$1" name="flick-test-${1}mb.bin"
+  A logcat -c
+  stage_generated "$mb"
+  local want; want="$(phone_sha "$name")"
+  open_devices
+  flick_up 800 150
+  local t0=$SECONDS
+  if wait_log "complete, SHA-256 verified|SHA-256 mismatch|interrupted" 900 && A logcat -d -s Flick:* | grep -q "complete, SHA-256 verified"; then
+    local got; got="$(sha256sum "$DL/$(ls -t "$DL" | grep "flick-test-${mb}mb" | head -1)" | awk '{print $1}')"
+    log "phone sha256   $want"; log "desktop sha256 $got  ($((SECONDS - t0)) s)"
+    [ -n "$want" ] && [ "$want" = "$got" ] && result PASS "${mb} MB phone -> desktop, SHA-256 match" || result FAIL "${mb} MB phone -> desktop hash"
+  else
+    result FAIL "${mb} MB phone -> desktop did not complete"; A logcat -d -s Flick:* | tail -5 | tee -a "$OUT"
+  fi
+  crash_check
+}
+
+send_desktop_to_phone() { # $1 MiB
+  local mb="$1" f="$WORK/desk-${1}mb-$$.bin"
+  head -c $((mb * 1048576)) /dev/urandom > "$f"
+  local want; want="$(sha256sum "$f" | awk '{print $1}')"
+  A logcat -c
+  local t0=$SECONDS
+  flickd send "$f" --to "$PHONE" --timeout 900 | tee -a "$OUT"
+  sleep 2
+  local got; got="$(A shell sha256sum "/sdcard/Download/Flick/$(basename "$f")" 2>/dev/null | awk '{print $1}')"
+  log "desktop sha256 $want"; log "phone sha256   $got  ($((SECONDS - t0)) s)"
+  [ "$want" = "$got" ] && result PASS "${mb} MB desktop -> phone, SHA-256 match" || result FAIL "${mb} MB desktop -> phone hash"
+  crash_check
+}
+
+t_files() {
+  log "== files =="
+  send_phone_to_desktop 5
+  send_desktop_to_phone 5
+  send_phone_to_desktop 200
+  send_desktop_to_phone 200
+}
+
+t_resume() {
+  log "== interrupt and resume (200 MB phone -> desktop, flickd restarted mid-transfer) =="
+  local mb=200 name="flick-test-200mb.bin"
+  A logcat -c
+  stage_generated $mb
+  local want; want="$(phone_sha "$name")"
+  open_devices
+  journalctl --user -u flickd --since now -f -o cat > "$WORK/journal.txt" 2>/dev/null &
+  local jpid=$!
+  flick_up 800 150
+  # wait until a quarter has been received, then restart the daemon
+  local part=""
+  for _ in $(seq 1 300); do
+    part="$(ls -S "$DL/.flick-partial/"*.part 2>/dev/null | head -1)"
+    [ -n "$part" ] && [ "$(stat -c %s "$part")" -gt $((50 * 1048576)) ] && break; sleep 0.2
+  done
+  local at; at="$(stat -c %s "$part" 2>/dev/null || echo 0)"
+  log "restarting flickd with $((at / 1048576)) MiB of $mb MiB on disk"
+  systemctl --user restart flickd
+  if wait_log "complete, SHA-256 verified|SHA-256 mismatch" 900 && A logcat -d -s Flick:* | grep -q "complete, SHA-256 verified"; then
+    kill $jpid 2>/dev/null
+    grep -E "resuming at|resume at|\(resume\)" "$WORK/journal.txt" | tee -a "$OUT"
+    A logcat -d -s Flick:* | grep -E "interrupted|resuming at" | tee -a "$OUT"
+    local got; got="$(sha256sum "$DL/$(ls -t "$DL" | grep "flick-test-200mb" | head -1)" | awk '{print $1}')"
+    log "phone sha256   $want"; log "desktop sha256 $got"
+    if [ "$want" = "$got" ] && A logcat -d -s Flick:* | grep -q "resuming at"; then result PASS "200 MB interrupted and resumed, SHA-256 match"
+    else result FAIL "resume (hash or no resume offset)"; fi
+  else
+    kill $jpid 2>/dev/null; result FAIL "resume did not complete"; A logcat -d -s Flick:* | tail -8 | tee -a "$OUT"
+  fi
+  crash_check
+}
+
+t_flick() {
+  log "== flick threshold via input swipe (1400 px/s) =="
+  open_devices
+  # [distance px, duration ms, expect send?]
+  # Expected class: flick (>= 1400 px/s, >= 60 px, within 35 deg) / drop (slow release on a
+  # target, which also sends) / none. 800 px from the hand card ends inside the big target.
+  for spec in "800 150 flick" "800 400 flick" "800 520 flick" "300 120 flick" "800 600 drop" \
+              "300 300 none" "150 700 none" "200 1000 none" "50 20 none" "400 700 drop"; do
+    set -- $spec
+    A logcat -c
+    A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'flick-test $1px/$2ms'" -n $PKG/.ui.MainActivity >/dev/null
+    sleep 4  # let the hand settle after the previous case
+    flick_up "$1" "$2"
+    sleep 2
+    local g; g="$(A logcat -d -s Flick:I | grep 'gesture:' | tail -1 | sed 's/.*gesture: //')"
+    local sent=no cls=none
+    A logcat -d -s Flick:I | grep -qE "text .* sent to" && sent=yes
+    case "$g" in *"flick speed"*) cls=flick;; *"drop ->"*) cls=drop;; esac
+    local want_sent=yes; [ "$3" = none ] && want_sent=no
+    log "swipe ${1}px in ${2}ms (nominal $(( $1 * 1000 / $2 )) px/s): ${g:-no gesture logged} => class=$cls sent=$sent"
+    if [ "$cls" = "$3" ] && [ "$sent" = "$want_sent" ]; then result PASS "swipe ${1}px/${2}ms -> $3"
+    else result FAIL "swipe ${1}px/${2}ms expected $3 (sent=$want_sent), got $cls (sent=$sent)"; fi
+    if [ "$sent" = no ]; then A shell am force-stop $PKG; sleep 1; fi
+  done
+  crash_check
+}
+
+mkdir -p "$(dirname "$OUT")"
+log ""
+log "#### phone_e2e $(date -Iseconds) serial=$SERIAL target=$PHONE downloads=$DL"
+case "${1:-all}" in
+  text) t_text ;; files) t_files ;; resume) t_resume ;; flick) t_flick ;;
+  all) t_text; t_flick; t_files; t_resume ;;
+  *) echo "usage: $0 text|files|resume|flick|all"; exit 2 ;;
+esac
+log "summary: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

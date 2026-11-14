@@ -348,15 +348,19 @@ class Core:
         pass  # Desktops rely on mDNS; phones use device_list as a discovery fallback.
 
     def resolve_device(self, name_or_id: str) -> str:
+        """Exact id, exact name, unique name prefix, or unique id prefix (case-insensitive)."""
         if name_or_id in self.devices:
             return name_or_id
-        matches = [d.id for d in self.devices.values()
-                   if d.name.lower() == name_or_id.lower() or d.id.startswith(name_or_id.lower())]
-        if len(matches) == 1:
-            return matches[0]
-        if not matches:
-            raise FlickError("unknown_device", "No paired or visible device has that name or id.")
-        raise FlickError("ambiguous_device", "Several devices match; use the device id.")
+        q = name_or_id.strip().lower()
+        devs = list(self.devices.values())
+        for match in (lambda d: d.name.lower() == q, lambda d: d.name.lower().startswith(q),
+                      lambda d: d.id.startswith(q)):
+            hits = [d.id for d in devs if q and match(d)]
+            if len(hits) == 1:
+                return hits[0]
+            if len(hits) > 1:
+                raise FlickError("ambiguous_device", "Several devices match; use more of the name or the device id.")
+        raise FlickError("unknown_device", "No paired or visible device has that name or id.")
 
     def list_devices(self) -> list[dict]:
         out = []

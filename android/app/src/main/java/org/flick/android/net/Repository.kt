@@ -274,7 +274,9 @@ class Repository(val app: Context) {
         }
     }
 
-    suspend fun pair(host: String, port: Int, code: String): PairedDesktop {
+    suspend fun pair(host: String, port: Int, code: String): PairedDesktop = withContext(Dispatchers.IO) { pairIo(host, port, code) }
+
+    private suspend fun pairIo(host: String, port: Int, code: String): PairedDesktop {
         if (!_wifiOk.value) throw FlickException("not_reachable", NOT_REACHABLE)
         val c = Connection(identity, host, port, null)
         val digits = try {
@@ -411,7 +413,9 @@ class Repository(val app: Context) {
     fun nameOf(id: String) = store.pairings().firstOrNull { it.id == id }?.name ?: "desktop"
 
     /** Send [item] to [deviceId]. Returns the transfer id. Throws FlickException("not_reachable") when offline. */
-    suspend fun send(item: ShareItem, deviceId: String): String {
+    suspend fun send(item: ShareItem, deviceId: String): String = withContext(Dispatchers.IO) { sendIo(item, deviceId) }
+
+    private suspend fun sendIo(item: ShareItem, deviceId: String): String {
         if (!_wifiOk.value) throw FlickException("not_reachable", NOT_REACHABLE)
         val c = conns[deviceId]?.takeIf { !it.closed } ?: run {
             if (tryConnect(deviceId)) conns[deviceId] else null

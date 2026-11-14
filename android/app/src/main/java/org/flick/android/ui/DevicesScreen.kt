@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -198,6 +200,8 @@ fun DevicesScreen(
         }
     }
 
+    // The callbacks object lives across recompositions; always call the latest release().
+    val latestRelease = rememberUpdatedState<(Vec) -> Unit> { v -> release(v) }
     val callbacks = remember {
         object : DragCallbacks {
             override fun start(item: ShareItem, at: Offset, lifted: Boolean) {
@@ -210,7 +214,7 @@ fun DevicesScreen(
                 if (lifted && !h.lifted) haptics.pickup()
                 held = h.copy(current = at, lifted = lifted)
             }
-            override fun end(velocityX: Float, velocityY: Float) = release(Vec(velocityX, velocityY))
+            override fun end(velocityX: Float, velocityY: Float) = latestRelease.value(Vec(velocityX, velocityY))
             override fun cancel() { held = null }
         }
     }
@@ -388,7 +392,7 @@ private fun Hand(
 ) {
     Column(Modifier.fillMaxWidth()) {
         if (items.isEmpty()) {
-            Surface(Modifier.fillMaxWidth().height(120.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Surface(Modifier.fillMaxWidth().heightIn(min = 120.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.hand_empty), textAlign = TextAlign.Center, modifier = Modifier.padding(20.dp),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
