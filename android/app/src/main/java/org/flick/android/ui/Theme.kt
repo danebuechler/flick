@@ -17,77 +17,65 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.sp
 
 /**
- * Flick design tokens.
+ * Flick, v2: Swiss and type-led.
  *
- * Cool "mist" neutrals carry the whole interface. One warm accent, flare, is reserved for the
- * throw itself: the trail, the armed landing pad and the one primary action on a screen.
- * Dark mode is a blue night, not neutral black.
+ * Monochrome paper and ink carry the interface; the destination's name is the hero. One accent,
+ * ultramarine, belongs to the throw alone: trail, armed line, code cursor, primary action.
  */
 @Immutable
 data class FlickPalette(
-    val background: Color,
-    val surface: Color,
-    val raised: Color,
-    val ink: Color,
-    val graphite: Color,
-    val faint: Color,
-    val hairline: Color,
-    val flare: Color,
-    val flareSoft: Color,
+    val paper: Color,      // screen background
+    val wash: Color,       // quiet fills (item preview without an image, inputs)
+    val raised: Color,     // the lifted item
+    val ink: Color,        // primary text and icons
+    val graphite: Color,   // secondary text (>= 4.5:1 on paper)
+    val faint: Color,      // decorative only, never information
+    val rule: Color,       // hairlines
+    val accent: Color,     // ultramarine: the throw
+    val accentWash: Color, // armed zone wash
     val ready: Color,
     val danger: Color,
     val isDark: Boolean,
-)
+) {
+    // Names used by the shared flight layer and components.
+    val background get() = paper
+    val surface get() = paper
+    val hairline get() = rule
+}
 
 val LightPalette = FlickPalette(
-    background = Color(0xFFF3F5F8),
-    surface = Color(0xFFFFFFFF),
-    raised = Color(0xFFFFFFFF),
-    ink = Color(0xFF121722),
-    graphite = Color(0xFF697281),
-    faint = Color(0xFFA4ABB6),
-    hairline = Color(0xFFE2E6EC),
-    flare = Color(0xFFFF4D2E),
-    flareSoft = Color(0xFFFFE6E0),
-    ready = Color(0xFF1E9E5A),
-    danger = Color(0xFFD23A2B),
+    paper = Color(0xFFFFFFFF), wash = Color(0xFFF3F3F4), raised = Color(0xFFFFFFFF),
+    ink = Color(0xFF000000), graphite = Color(0xFF5F6368), faint = Color(0xFFB4B7BC), rule = Color(0xFFE6E6E8),
+    accent = Color(0xFF2D3CFF), accentWash = Color(0xFFEDEFFF), ready = Color(0xFF128A3E), danger = Color(0xFFD93025),
     isDark = false,
 )
 
 val DarkPalette = FlickPalette(
-    background = Color(0xFF0F1726),
-    surface = Color(0xFF162033),
-    raised = Color(0xFF1C2840),
-    ink = Color(0xFFEEF2F8),
-    graphite = Color(0xFF8E99AD),
-    faint = Color(0xFF5B677C),
-    hairline = Color(0xFF243149),
-    flare = Color(0xFFFF7A59),
-    flareSoft = Color(0xFF3A2430),
-    ready = Color(0xFF4CC986),
-    danger = Color(0xFFFF6B5E),
+    paper = Color(0xFF000000), wash = Color(0xFF141416), raised = Color(0xFF1C1C1F),
+    ink = Color(0xFFFFFFFF), graphite = Color(0xFFA0A4AB), faint = Color(0xFF55595F), rule = Color(0xFF26262A),
+    accent = Color(0xFF7A84FF), accentWash = Color(0xFF121638), ready = Color(0xFF3DD17A), danger = Color(0xFFFF6B5E),
     isDark = true,
 )
 
-/** Type scale: system face, tight tracking on large sizes, near zero on body. */
+/** One system face; hierarchy from size, weight and tracking (tight when large, neutral when small). */
 object FlickType {
     private val face = FontFamily.Default
-    private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+    private val lh = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
-    val title = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp, lineHeightStyle = trim)
-    val heading = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp, lineHeightStyle = trim)
-    val name = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp, lineHeightStyle = trim)
-    val body = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = trim)
-    val caption = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp, lineHeightStyle = trim)
-    val section = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp, lineHeightStyle = trim)
-    val button = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = trim)
-    val digit = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = 0.sp, fontFeatureSettings = "tnum", lineHeightStyle = trim)
-    val tab = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp, lineHeightStyle = trim)
+    val display = TextStyle(fontFamily = face, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 46.sp, letterSpacing = (-1.4).sp, lineHeightStyle = lh)
+    val title = TextStyle(fontFamily = face, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 32.sp, letterSpacing = (-0.7).sp, lineHeightStyle = lh)
+    val heading = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = (-0.3).sp, lineHeightStyle = lh)
+    val name = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp, lineHeightStyle = lh)
+    val body = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp, lineHeightStyle = lh)
+    val caption = TextStyle(fontFamily = face, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp, lineHeightStyle = lh)
+    val label = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp, lineHeightStyle = lh)
+    val button = TextStyle(fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp, lineHeightStyle = lh)
+    val digit = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 40.sp, lineHeight = 44.sp, letterSpacing = 0.sp, fontFeatureSettings = "tnum", lineHeightStyle = lh)
+    val tab = TextStyle(fontFamily = face, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp, lineHeightStyle = lh)
 }
 
 val LocalFlick = staticCompositionLocalOf { LightPalette }
 
-/** Shortcut: `Flick.colors.ink` inside composables. */
 object Flick {
     val colors: FlickPalette @Composable get() = LocalFlick.current
 }
@@ -95,22 +83,21 @@ object Flick {
 @Composable
 fun FlickTheme(content: @Composable () -> Unit) {
     val p = if (isSystemInDarkTheme()) DarkPalette else LightPalette
-    // Material components (text fields, switches, dialogs) read these so they match the tokens.
     val scheme = if (p.isDark) darkColorScheme(
-        primary = p.flare, onPrimary = Color.White, secondary = p.ink, onSecondary = p.background,
-        background = p.background, onBackground = p.ink, surface = p.surface, onSurface = p.ink,
-        surfaceVariant = p.raised, onSurfaceVariant = p.graphite, outline = p.hairline, outlineVariant = p.hairline,
-        error = p.danger, surfaceContainerHigh = p.raised, surfaceContainerHighest = p.raised, inverseSurface = p.ink, inverseOnSurface = p.background,
+        primary = p.accent, onPrimary = Color.White, secondary = p.ink, onSecondary = p.paper,
+        background = p.paper, onBackground = p.ink, surface = p.paper, onSurface = p.ink,
+        surfaceVariant = p.wash, onSurfaceVariant = p.graphite, outline = p.rule, outlineVariant = p.rule, error = p.danger,
+        surfaceContainerHigh = p.raised, surfaceContainerHighest = p.raised, inverseSurface = p.ink, inverseOnSurface = p.paper,
     ) else lightColorScheme(
-        primary = p.flare, onPrimary = Color.White, secondary = p.ink, onSecondary = p.background,
-        background = p.background, onBackground = p.ink, surface = p.surface, onSurface = p.ink,
-        surfaceVariant = p.background, onSurfaceVariant = p.graphite, outline = p.hairline, outlineVariant = p.hairline,
-        error = p.danger, surfaceContainerHigh = p.surface, surfaceContainerHighest = p.surface, inverseSurface = p.ink, inverseOnSurface = p.background,
+        primary = p.accent, onPrimary = Color.White, secondary = p.ink, onSecondary = p.paper,
+        background = p.paper, onBackground = p.ink, surface = p.paper, onSurface = p.ink,
+        surfaceVariant = p.wash, onSurfaceVariant = p.graphite, outline = p.rule, outlineVariant = p.rule, error = p.danger,
+        surfaceContainerHigh = p.paper, surfaceContainerHighest = p.paper, inverseSurface = p.ink, inverseOnSurface = p.paper,
     )
     val type = Typography(
         headlineMedium = FlickType.title, titleLarge = FlickType.heading, titleMedium = FlickType.name,
-        bodyLarge = FlickType.body, bodyMedium = FlickType.body, labelLarge = FlickType.button, labelMedium = FlickType.caption,
-        bodySmall = FlickType.caption,
+        bodyLarge = FlickType.body, bodyMedium = FlickType.body, bodySmall = FlickType.caption,
+        labelLarge = FlickType.button, labelMedium = FlickType.label,
     )
     CompositionLocalProvider(LocalFlick provides p) {
         MaterialTheme(colorScheme = scheme, typography = type, content = content)

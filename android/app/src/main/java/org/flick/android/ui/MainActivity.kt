@@ -65,6 +65,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun add(item: ShareItem) { items.add(0, item) }
     fun remove(item: ShareItem) { items.removeAll { it.key == item.key } }
     fun restore(item: ShareItem) { if (items.none { it.key == item.key }) items.add(0, item) }
+    /** Put the top item at the back so the next one is in hand. */
+    fun cycle() { if (items.size > 1) items.add(items.removeAt(0)) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -216,21 +218,21 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
     }
 
     Scaffold(
-        containerColor = c.background,
+        containerColor = c.paper,
         snackbarHost = {
             SnackbarHost(snack) { data ->
-                Snackbar(data, containerColor = c.ink, contentColor = c.background, shape = RoundedCornerShape(14.dp),
+                Snackbar(data, containerColor = c.ink, contentColor = c.paper, shape = RoundedCornerShape(8.dp),
                     modifier = Modifier.padding(horizontal = 16.dp))
             }
         },
         bottomBar = {
             if (!pairing) TabBar(
                 listOf(
-                    TabSpec(Tab.Devices.route, stringResource(Tab.Devices.label), FlickIcons.Throw),
-                    TabSpec(Tab.Activity.route, stringResource(Tab.Activity.label), FlickIcons.Activity),
-                    TabSpec(Tab.Settings.route, stringResource(Tab.Settings.label), FlickIcons.Settings),
+                    TabSpec(Tab.Devices.route, stringResource(Tab.Devices.label)),
+                    TabSpec(Tab.Activity.route, stringResource(Tab.Activity.label)),
+                    TabSpec(Tab.Settings.route, stringResource(Tab.Settings.label)),
                 ),
-                selected = tab.route,
+                selectedKey = tab.route,
                 onSelect = { r -> Tab.entries.firstOrNull { it.route == r }?.let { tab = it } },
             )
         },
@@ -267,22 +269,22 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
         var text by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { writing = false },
-            containerColor = c.surface,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = c.paper,
+            shape = RoundedCornerShape(12.dp),
             title = { Text(stringResource(R.string.text_title), style = FlickType.heading, color = c.ink) },
             text = {
                 OutlinedTextField(
                     text, { text = it }, minLines = 3, placeholder = { Text(stringResource(R.string.text_placeholder), color = c.faint) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.ink, unfocusedBorderColor = c.hairline, cursorColor = c.flare),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.ink, unfocusedBorderColor = c.rule, cursorColor = c.accent),
                 )
             },
             confirmButton = {
-                QuietButton(stringResource(R.string.add_to_hand), color = if (text.isNotBlank()) c.flare else c.faint) {
+                TextAction(stringResource(R.string.add_to_hand), color = if (text.isNotBlank()) c.accent else c.faint) {
                     if (text.isNotBlank()) { vm.add(textItem(text)); writing = false }
                 }
             },
-            dismissButton = { QuietButton(stringResource(R.string.cancel), color = c.graphite) { writing = false } },
+            dismissButton = { TextAction(stringResource(R.string.cancel), color = c.graphite) { writing = false } },
         )
     }
 }
