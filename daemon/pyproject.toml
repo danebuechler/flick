@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flickd"
+version = "0.1.0"
+description = "Flick daemon: direct local-network file, text and link sending"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+  "websockets>=13",       # BSD-3-Clause
+  "dbus-fast>=2.0",       # MIT
+  "cryptography>=41",     # Apache-2.0 OR BSD-3-Clause
+]
+# PyGObject with the libsecret typelib (Ubuntu: gir1.2-secret-1) is used when present
+# and is taken from the system site-packages; without it flickd uses the encrypted file store.
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+flickd = "flickd.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["flickd*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,19 @@
+[Unit]
+Description=Flick local-network file, text and link sender
+Documentation=file://%h/.local/share/flickd/README.md
+After=network-online.target dbus.socket
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=%h/.local/share/flickd/venv/bin/flickd run
+Restart=on-failure
+RestartSec=3
+# Uncomment for frame-level debug logging (never contents):
+#ExecStart=
+#ExecStart=%h/.local/share/flickd/venv/bin/flickd run --debug
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
