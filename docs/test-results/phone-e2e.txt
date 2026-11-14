@@ -76,3 +76,31 @@ swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2500px/s no send (shor
 swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=572px/s drop -> send => class=drop sent=yes
 [PASS] swipe 400px/700ms -> drop
 summary: 10 passed, 0 failed
+
+#### phone_e2e 2026-11-13T21:58:11+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== files ==
+phone sha256   a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82
+desktop sha256 a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82  (1 s)
+[PASS] 5 MB phone -> desktop, SHA-256 match
+sent: aa383c23-89e9-481f-b91c-1b8f76c8667a (verified)
+desktop sha256 ad3743bec20ebbbd56b3ccc3cf4d1dee36848e9913e077a87aca06ad0f2100be
+phone sha256   ad3743bec20ebbbd56b3ccc3cf4d1dee36848e9913e077a87aca06ad0f2100be  (3 s)
+[PASS] 5 MB desktop -> phone, SHA-256 match
+phone sha256   301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+desktop sha256 301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f  (12 s)
+[PASS] 200 MB phone -> desktop, SHA-256 match
+sent: 8320727c-997e-425d-9c3a-4d5667ce9a8b (verified)
+desktop sha256 ebed487b181cb1bdbdd6d275d391e2537c399e936cc1e5f68c9fda35321f5797
+phone sha256   ebed487b181cb1bdbdd6d275d391e2537c399e936cc1e5f68c9fda35321f5797  (12 s)
+[PASS] 200 MB desktop -> phone, SHA-256 match
+summary: 4 passed, 0 failed
+
+#### phone_e2e 2026-11-13T21:59:03+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== interrupt and resume (200 MB phone -> desktop, flickd restarted mid-transfer) ==
+restarting flickd with 54 MiB of 200 MiB on disk
+INFO flickd: transfer ffc19033: offer of 1 files, 200.0 MiB from 22222222 (resume)
+11-13 21:59:24.992 24040 24103 I Flick   : transfer ffc19033: accepted, resuming at 56.0 MiB
+phone sha256   301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+desktop sha256 301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+[PASS] 200 MB interrupted and resumed, SHA-256 match
+summary: 1 passed, 0 failed
