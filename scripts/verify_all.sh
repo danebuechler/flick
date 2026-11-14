@@ -65,6 +65,7 @@ if [ "$PHONE" = 1 ]; then
   check "connectedDebugAndroidTest on the phone (incl. live pairing)" android-instrumented-run.txt ./scripts/android_instrumented.sh
   check "Phone e2e: text and links both ways" phone-text.txt ./scripts/phone_e2e.sh text
   check "Phone e2e: flick thresholds via input swipe" phone-flick.txt ./scripts/phone_e2e.sh flick
+  check "Phone e2e: wrist flick (gyroscope)" phone-gyro.txt ./scripts/phone_e2e.sh gyro
   check "Phone e2e: 5 MB and 200 MB each way, SHA-256" phone-files.txt ./scripts/phone_e2e.sh files
   check "Phone e2e: interrupt 200 MB and resume" phone-resume.txt ./scripts/phone_e2e.sh resume
   check "Phone e2e: thrown image/file/link open on the laptop" phone-open.txt ./scripts/phone_e2e.sh open

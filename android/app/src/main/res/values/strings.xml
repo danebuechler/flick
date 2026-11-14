@@ -82,6 +82,10 @@
     <string name="throw_to">Throw up sends to</string>
     <string name="no_devices">No desktops paired yet.</string>
     <string name="default_target_note">Picking a desktop on the Throw screen changes this too.</string>
+    <string name="throwing">Throwing</string>
+    <string name="wrist_flick">Wrist flick</string>
+    <string name="wrist_flick_note">Hold the item and flick the top of your phone away from you to send it. The gyroscope is only read while you hold an item.</string>
+    <string name="wrist_hint">Flick your wrist to send</string>
     <string name="motion">Motion</string>
     <string name="reduce_motion">Reduce motion</string>
     <string name="reduce_motion_note">A short fade instead of the throw arc. Also on when Android turns animations off.</string>

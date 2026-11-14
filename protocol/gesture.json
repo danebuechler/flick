@@ -36,5 +36,15 @@
     "sample_window_ms": 80,
     "cooldown_ms": 1200,
     "highlight_distance_px": 48
+  },
+  "gyro": {
+    "$comment": "Wrist flick: hold the item and snap the top of the phone away from you. Rates are gyroscope X-axis (pitch) in rad/s; negative x is the top moving away from the user.",
+    "enabled_by_default": true,
+    "require_hold": true,
+    "min_rate_rad_s": 6.0,
+    "axis_dominance": 1.8,
+    "min_samples": 2,
+    "window_ms": 120,
+    "cooldown_ms": 1200
   }
 }

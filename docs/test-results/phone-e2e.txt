@@ -242,3 +242,36 @@ summary: 4 passed, 0 failed
   online again after 630 ms
 [PASS] back online within 6 s of opening Flick (630 ms)
 summary: 1 passed, 0 failed
+
+#### phone_e2e 2026-11-14T10:01:10+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== wrist flick (gyroscope samples replayed through the detector while holding the item) ==
+[PASS] slow wrist turn (4.5 rad/s) does not send
+[PASS] wind-up (top toward you) does not send
+  wrist flick rate=11.0rad/s -> send
+[PASS] forward wrist flick while holding sends; desktop received it
+[PASS] wrist flick without holding the item does not send
+summary: 4 passed, 0 failed
+
+#### phone_e2e 2026-11-14T10:01:59+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== flick threshold via input swipe (1400 px/s) ==
+swipe 800px in 150ms (nominal 5333 px/s): travel=800px speed=5272px/s flick speed=5272px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/150ms -> flick
+swipe 800px in 400ms (nominal 2000 px/s): travel=800px speed=2004px/s flick speed=2003px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/400ms -> flick
+swipe 800px in 520ms (nominal 1538 px/s): travel=800px speed=1543px/s flick speed=1543px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/520ms -> flick
+swipe 300px in 120ms (nominal 2500 px/s): travel=300px speed=2498px/s flick speed=2497px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 300px/120ms -> flick
+swipe 800px in 600ms (nominal 1333 px/s): travel=800px speed=1325px/s drop -> send => class=drop sent=yes
+[PASS] swipe 800px/600ms -> drop
+swipe 300px in 300ms (nominal 1000 px/s): travel=300px speed=997px/s no send (slow) => class=none sent=no
+[PASS] swipe 300px/300ms -> none
+swipe 150px in 700ms (nominal 214 px/s): travel=150px speed=214px/s no send (slow) => class=none sent=no
+[PASS] swipe 150px/700ms -> none
+swipe 200px in 1000ms (nominal 200 px/s): travel=200px speed=200px/s no send (slow) => class=none sent=no
+[PASS] swipe 200px/1000ms -> none
+swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2500px/s no send (short) => class=none sent=no
+[PASS] swipe 50px/20ms -> none
+swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=571px/s drop -> send => class=drop sent=yes
+[PASS] swipe 400px/700ms -> drop
+summary: 10 passed, 0 failed

@@ -5,6 +5,7 @@
 #   scripts/phone_e2e.sh files       5 MB each way, then 200 MB each way
 #   scripts/phone_e2e.sh resume      200 MB phone -> desktop, flickd restarted mid-transfer
 #   scripts/phone_e2e.sh flick       input swipe above and below 1400 px/s
+#   scripts/phone_e2e.sh gyro        wrist flick while holding the item (replayed gyroscope samples)
 #   scripts/phone_e2e.sh open        thrown image/file/link open on the laptop
 #   scripts/phone_e2e.sh foreground  Flick reconnects quickly when brought back to the front
 #   scripts/phone_e2e.sh all
@@ -215,6 +216,37 @@ t_open() {
   crash_check
 }
 
+t_gyro() {
+  log "== wrist flick (gyroscope samples replayed through the detector while holding the item) =="
+  local c marker="wrist flick $$"
+  gyro() { A shell am broadcast -a org.flick.android.DEBUG_GYRO --efa samples "$1" >/dev/null; sleep 1.2; }
+  sent() { A logcat -d -s Flick:I | grep -qE "text .* sent to"; }
+  A logcat -c
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'$marker'" -n $PKG/.ui.MainActivity >/dev/null
+  sleep 4
+  c="$(ui_bounds 'hand card')"; [ -z "$c" ] && { result FAIL "hand card not found"; return; }
+  set -- $c
+  A shell input motionevent DOWN "$1" "$2"; sleep 0.6
+  gyro "-4,0,0,-4.5,0.2,0,-4,0,0,-3,0,0"
+  sent && result FAIL "4.5 rad/s flick sent (below 6)" || result PASS "slow wrist turn (4.5 rad/s) does not send"
+  gyro "8,0,0,12,0.3,0,9,0,0"
+  sent && result FAIL "wind-up sent" || result PASS "wind-up (top toward you) does not send"
+  gyro "-2,0,0,-8,0.5,0.3,-11,0.4,0.2,-7,0,0,-2,0,0"
+  A shell input motionevent UP "$1" "$2"; sleep 2
+  local g; g="$(A logcat -d -s Flick:I | grep 'wrist flick' | tail -1 | sed 's/.*gesture: //')"
+  log "  ${g:-no wrist flick logged}"
+  if sent && flickd inbox | grep -q "$marker"; then result PASS "forward wrist flick while holding sends; desktop received it"
+  else result FAIL "forward wrist flick did not send"; fi
+  # Without a finger on the item the gyroscope is not read at all.
+  A logcat -c
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'not held $$'" -n $PKG/.ui.MainActivity >/dev/null
+  sleep 4
+  gyro "-2,0,0,-9,0,0,-12,0,0,-8,0,0"
+  sent && result FAIL "wrist flick sent without holding" || result PASS "wrist flick without holding the item does not send"
+  A shell am force-stop $PKG; sleep 1
+  crash_check
+}
+
 t_foreground() {
   log "== reconnect when Flick comes back to the front =="
   A shell input keyevent KEYCODE_HOME; sleep 45
@@ -237,9 +269,9 @@ mkdir -p "$(dirname "$OUT")"
 log ""
 log "#### phone_e2e $(date -Iseconds) serial=$SERIAL target=$PHONE downloads=$DL"
 case "${1:-all}" in
-  text) t_text ;; files) t_files ;; resume) t_resume ;; flick) t_flick ;; open) t_open ;; foreground) t_foreground ;;
-  all) t_text; t_flick; t_files; t_resume; t_open; t_foreground ;;
-  *) echo "usage: $0 text|files|resume|flick|open|foreground|all"; exit 2 ;;
+  text) t_text ;; files) t_files ;; resume) t_resume ;; flick) t_flick ;; open) t_open ;; foreground) t_foreground ;; gyro) t_gyro ;;
+  all) t_text; t_flick; t_gyro; t_files; t_resume; t_open; t_foreground ;;
+  *) echo "usage: $0 text|files|resume|flick|gyro|open|foreground|all"; exit 2 ;;
 esac
 log "summary: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

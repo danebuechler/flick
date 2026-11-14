@@ -104,6 +104,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Debug builds only: lets adb replay gyroscope samples through the wrist-flick detector,
+    // because a test cannot physically flick the phone.
+    private val gyroDebug = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            val v = i.getFloatArrayExtra("samples") ?: return
+            val step = i.getIntExtra("interval_ms", 20).toLong()
+            val t0 = android.os.SystemClock.uptimeMillis()
+            var k = 0
+            while (k + 2 < v.size) {
+                GyroDebug.samples.tryEmit(floatArrayOf((t0 + (k / 3) * step).toFloat(), v[k], v[k + 1], v[k + 2]))
+                k += 3
+            }
+            Log.i("Flick", "debug: replayed ${v.size / 3} gyro samples")
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (BuildConfig.DEBUG) ContextCompat.registerReceiver(this, gyroDebug,
+            android.content.IntentFilter("org.flick.android.DEBUG_GYRO"), ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    override fun onStop() {
+        if (BuildConfig.DEBUG) runCatching { unregisterReceiver(gyroDebug) }
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         val was = nearbyGranted
@@ -243,6 +270,7 @@ private fun Root(app: FlickApp, vm: MainViewModel, nearbyGranted: Boolean, tabRe
                 when (t) {
                     Tab.Devices -> DevicesScreen(
                         app.repo, vm, app.gesture, reduceMotion = settings.reduceMotion || systemReduce, nearbyGranted = nearbyGranted,
+                        gyroCfg = app.gyro, gyroEnabled = settings.gyroFlick,
                         onPair = { pairing = true },
                         onPickPhoto = { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                         onPickFile = { file.launch(arrayOf("*/*")) },

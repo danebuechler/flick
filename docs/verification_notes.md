@@ -26,6 +26,15 @@ Flick results measured on the S26 (VelocityTracker release speed, as logged by t
 | 50 px / 20 ms | 2500 px/s | 2651 px/s | none (travel < 60 px) | no |
 | 400 px / 700 ms | 571 px/s | 576 px/s | drop (ends on the device row) | yes |
 
+## Wrist flick (gyroscope)
+
+| Check | Result |
+|---|---|
+| Detector unit tests: rate 5.9 vs 6.0 rad/s, wind-up sign, axis dominance 1.8x, single-sample spike, 120 ms window, 1200 ms cooldown | PASS (GyroFlickTest, 5 tests, 11-case table) |
+| On the S26, holding the item: 4.5 rad/s turn and a 12 rad/s wind-up do not send; an 11 rad/s forward flick sends and the desktop receives it; without a finger on the item nothing sends | PASS (`scripts/phone_e2e.sh gyro`, samples replayed through the live detector by a debug-only broadcast) |
+| Real gyroscope (`lsm6dsv_0`) registered only while a finger is on the item | PASS: `dumpsys sensorservice` shows register at touch-down and unregister at release |
+| Not verified by a machine: how a real wrist flick feels with your hand. The 6 rad/s threshold is a starting point; tune `gyro.min_rate_rad_s` in `protocol/gesture.json` if it fires too easily or too rarely. | |
+
 ## Failures found and fixed during verification
 
 | Problem | Fix |

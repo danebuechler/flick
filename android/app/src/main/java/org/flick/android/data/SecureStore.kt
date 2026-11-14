@@ -49,6 +49,7 @@ data class Settings(
     val defaultTarget: String? = null,
     val lastUsed: String? = null,
     val reduceMotion: Boolean = false,
+    val gyroFlick: Boolean = true,
 )
 
 /**
@@ -139,6 +140,7 @@ class SecureStore(context: Context, private val fileName: String = "flick_store_
             defaultTarget = s.optString("default_target").ifEmpty { null },
             lastUsed = s.optString("last_used").ifEmpty { null },
             reduceMotion = s.optBoolean("reduce_motion", false),
+            gyroFlick = s.optBoolean("gyro_flick", true),
         )
     }
 
@@ -146,7 +148,7 @@ class SecureStore(context: Context, private val fileName: String = "flick_store_
     fun saveSettings(s: Settings) {
         data.put("settings", JSONObject().put("device_name", s.deviceName.take(63))
             .put("default_target", s.defaultTarget ?: "").put("last_used", s.lastUsed ?: "")
-            .put("reduce_motion", s.reduceMotion))
+            .put("reduce_motion", s.reduceMotion).put("gyro_flick", s.gyroFlick))
         save()
     }
 

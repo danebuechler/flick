@@ -268,6 +268,12 @@ fun SettingsScreen(repo: Repository, nearbyGranted: Boolean, onOpenPermission: (
             Row2(d.name, leading = { Choice(chosen) }, onClick = { repo.saveSettings(s.copy(defaultTarget = d.id, lastUsed = d.id)) })
         }
 
+        SectionLabel(stringResource(R.string.throwing))
+        Row2(
+            stringResource(R.string.wrist_flick), note = stringResource(R.string.wrist_flick_note),
+            trailing = { Toggle(s.gyroFlick, stringResource(R.string.wrist_flick)) { repo.saveSettings(s.copy(gyroFlick = it)) } },
+        )
+
         SectionLabel(stringResource(R.string.motion))
         Row2(
             stringResource(R.string.reduce_motion), note = stringResource(R.string.reduce_motion_note),

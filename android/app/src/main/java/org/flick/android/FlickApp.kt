@@ -5,6 +5,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import org.flick.android.gesture.GestureConfig
+import org.flick.android.gesture.GyroConfig
 import org.flick.android.net.Repository
 import org.flick.android.service.Notifier
 
@@ -13,11 +14,14 @@ class FlickApp : Application() {
         private set
     lateinit var gesture: GestureConfig
         private set
+    lateinit var gyro: GyroConfig
+        private set
 
     override fun onCreate() {
         super.onCreate()
-        gesture = runCatching { GestureConfig.fromJson(assets.open("gesture.json").bufferedReader().readText()) }
-            .getOrDefault(GestureConfig())
+        val spec = runCatching { assets.open("gesture.json").bufferedReader().readText() }.getOrNull()
+        gesture = spec?.let { runCatching { GestureConfig.fromJson(it) }.getOrNull() } ?: GestureConfig()
+        gyro = spec?.let { runCatching { GyroConfig.fromJson(it) }.getOrNull() } ?: GyroConfig()
         Notifier.createChannels(this)
         repo = Repository(this)
         repo.start()

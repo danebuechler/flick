@@ -67,5 +67,8 @@ The manual end-to-end checklist is [`docs/e2e_checklist.md`](docs/e2e_checklist.
 - **Phone**: keep Flick open to send or receive (when it is in the background Android pauses it, and
   it reconnects within about a second when you open it again). Share anything to Flick, or add a photo, file or text in the app. Throw the card upward to
   send to the last-used desktop. Throw it left or right to open the device carousel, then throw toward a card.
-  Slow releases on a target count as a normal drop. The card on top of the hand can be thrown straight away;
+  Slow releases on a target count as a normal drop.
+  **Wrist flick:** hold the item and snap the top of the phone away from you to send it to the
+  destination (Settings › Wrist flick; thresholds in `protocol/gesture.json` under `gyro`). The
+  gyroscope is only read while a finger is on the item. The card on top of the hand can be thrown straight away;
   items in the tray are picked up with a long press.
