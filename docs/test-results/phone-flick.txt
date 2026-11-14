@@ -1,30 +1,30 @@
 
-#### phone_e2e 2026-11-14T09:22:50+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+#### phone_e2e 2026-11-14T09:51:35+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
 == flick threshold via input swipe (1400 px/s) ==
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 800px in 150ms (nominal 5333 px/s): travel=800px speed=5307px/s flick speed=5307px/s angle=0.0 -> send => class=flick sent=yes
+swipe 800px in 150ms (nominal 5333 px/s): travel=800px speed=5289px/s flick speed=5288px/s angle=0.0 -> send => class=flick sent=yes
 [PASS] swipe 800px/150ms -> flick
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 800px in 400ms (nominal 2000 px/s): travel=800px speed=2009px/s flick speed=2008px/s angle=0.0 -> send => class=flick sent=yes
+swipe 800px in 400ms (nominal 2000 px/s): travel=800px speed=1993px/s flick speed=1992px/s angle=0.0 -> send => class=flick sent=yes
 [PASS] swipe 800px/400ms -> flick
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 800px in 520ms (nominal 1538 px/s): travel=800px speed=1543px/s flick speed=1542px/s angle=0.0 -> send => class=flick sent=yes
+swipe 800px in 520ms (nominal 1538 px/s): travel=800px speed=1555px/s flick speed=1554px/s angle=0.0 -> send => class=flick sent=yes
 [PASS] swipe 800px/520ms -> flick
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 300px in 120ms (nominal 2500 px/s): travel=300px speed=2490px/s flick speed=2490px/s angle=0.0 -> send => class=flick sent=yes
+swipe 300px in 120ms (nominal 2500 px/s): travel=300px speed=2500px/s flick speed=2500px/s angle=0.0 -> send => class=flick sent=yes
 [PASS] swipe 300px/120ms -> flick
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 800px in 600ms (nominal 1333 px/s): travel=800px speed=1330px/s drop -> send => class=drop sent=yes
+swipe 800px in 600ms (nominal 1333 px/s): travel=800px speed=1329px/s drop -> send => class=drop sent=yes
 [PASS] swipe 800px/600ms -> drop
 Warning: Activity not started, intent has been delivered to currently running top-most instance.
-swipe 300px in 300ms (nominal 1000 px/s): travel=300px speed=999px/s no send (slow) => class=none sent=no
+swipe 300px in 300ms (nominal 1000 px/s): travel=300px speed=1005px/s no send (slow) => class=none sent=no
 [PASS] swipe 300px/300ms -> none
 swipe 150px in 700ms (nominal 214 px/s): travel=150px speed=214px/s no send (slow) => class=none sent=no
 [PASS] swipe 150px/700ms -> none
-swipe 200px in 1000ms (nominal 200 px/s): travel=200px speed=198px/s no send (slow) => class=none sent=no
+swipe 200px in 1000ms (nominal 200 px/s): travel=200px speed=200px/s no send (slow) => class=none sent=no
 [PASS] swipe 200px/1000ms -> none
-swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2455px/s no send (short) => class=none sent=no
+swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2336px/s no send (short) => class=none sent=no
 [PASS] swipe 50px/20ms -> none
-swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=580px/s drop -> send => class=drop sent=yes
+swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=576px/s drop -> send => class=drop sent=yes
 [PASS] swipe 400px/700ms -> drop
 summary: 10 passed, 0 failed

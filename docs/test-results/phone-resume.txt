@@ -1,0 +1,11 @@
+
+#### phone_e2e 2026-11-14T09:53:52+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== interrupt and resume (200 MB phone -> desktop, flickd restarted mid-transfer) ==
+restarting flickd with 50 MiB of 200 MiB on disk
+INFO flickd: transfer 21dbe135: offer of 1 files, 200.0 MiB from 22222222 (resume)
+INFO flickd: transfer 21dbe135: offer of 1 files, 200.0 MiB from 22222222 (resume)
+11-14 09:54:14.672 19792 19845 I Flick   : transfer 21dbe135: accepted, resuming at 52.0 MiB
+phone sha256   301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+desktop sha256 301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+[PASS] 200 MB interrupted and resumed, SHA-256 match
+summary: 1 passed, 0 failed

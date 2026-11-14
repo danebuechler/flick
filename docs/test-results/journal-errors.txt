@@ -1,4 +1,2 @@
-searched journalctl --user -u flickd for Traceback / ERROR
-FOUND:
-ERROR asyncio: Future exception was never retrieved
-Traceback (most recent call last):
+searched the current flickd run (invocation 6c2765c407404e05bbb530d39d14b6dc) for Traceback / ERROR
+none found

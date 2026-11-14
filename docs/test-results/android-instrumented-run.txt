@@ -1,25 +1,25 @@
-Running tests on devices: PHONE-MODEL - 17
-
-[Incubating] Problems report is available at: file:///home/user/flick/android/build/reports/problems/problems-report.html
-
-Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
-
 You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
 
 For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 8s
+BUILD SUCCESSFUL in 7s
 73 actionable tasks: 2 executed, 71 up-to-date
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
 --- results
-<testsuite name="org.flick.android.InstrumentedTests" tests="3" failures="0" errors="0" skipped="0" time="1.893" timestamp="2026-11-14T17:22:27" hostname="localhost">
-<testcase name="pairWithDesktop" classname="org.flick.android.InstrumentedTests" time="1.857" />
-<testcase name="gestureSpecShippedInAssets" classname="org.flick.android.InstrumentedTests" time="0.000" />
-<testcase name="keystoreSealedStoreRoundTrip" classname="org.flick.android.InstrumentedTests" time="0.036" />
+<testsuite name="org.flick.android.InstrumentedTests" tests="3" failures="0" errors="0" skipped="0" time="0.576" timestamp="2026-11-14T17:51:12" hostname="localhost">
+<testcase name="pairWithDesktop" classname="org.flick.android.InstrumentedTests" time="0.530" />
+<testcase name="gestureSpecShippedInAssets" classname="org.flick.android.InstrumentedTests" time="0.003" />
+<testcase name="keystoreSealedStoreRoundTrip" classname="org.flick.android.InstrumentedTests" time="0.043" />
 --- logcat (Flick, AndroidRuntime:E)
 --------- beginning of main
-11-14 09:22:25.001 27550 27565 I Flick   : mDNS browse started
-11-14 09:22:25.117 27550 27564 I Flick   : instrumented test device b686251f-7181-4306-9ad1-2aa20f19e871
-11-14 09:22:25.242 27550 27568 I Flick   : desktop 11111111 online
-forgot test device on desktop: b686251f-7181-4306-9ad1-2aa20f19e871
+11-14 09:51:10.724 17833 17848 I Flick   : mDNS browse started
+11-14 09:51:10.840 17833 17847 I Flick   : instrumented test device 15fd1e5d-3173-4a98-ba89-dc36e1afce47
+11-14 09:51:10.857 17833 17851 I Flick   : desktop 11111111 online
+11-14 09:51:10.966 17833 17848 I Flick   : mDNS browse stopped
+11-14 09:51:10.967 17833 17848 I Flick   : mDNS browse started
+11-14 09:51:12.474 17946 17981 I Flick   : mDNS browse started
+11-14 09:51:12.491 17946 17981 I Flick   : mDNS browse stopped
+11-14 09:51:12.492 17946 17981 I Flick   : mDNS browse started
+11-14 09:51:12.597 17946 17986 I Flick   : desktop 11111111 online
+forgot test device on desktop: 15fd1e5d-3173-4a98-ba89-dc36e1afce47
 removed Flick test APK (org.flick.android.test)

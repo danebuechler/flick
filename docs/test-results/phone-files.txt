@@ -1,12 +1,20 @@
 
-#### phone_e2e 2026-11-14T09:24:25+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+#### phone_e2e 2026-11-14T09:53:10+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
 == files ==
 phone sha256   a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82
 desktop sha256 a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82  (2 s)
 [PASS] 5 MB phone -> desktop, SHA-256 match
   256.0 KiB / 5.0 MiB    5.0%  5.0 MiB / 5.0 MiB  100.0%  5.0 MiB / 5.0 MiB  100.0%
-sent: 8de12116-7000-437d-9216-3ab12b5e2e1d (verified)
-desktop sha256 94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a
-phone sha256   94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a  (3 s)
+sent: 292df3e5-9ab5-4742-8a5e-a06c13a53d40 (verified)
+desktop sha256 1e66cf6ac6977c83522dd7928b067a77b8bc7200fa71dd1613f6a7866b880d9c
+phone sha256   1e66cf6ac6977c83522dd7928b067a77b8bc7200fa71dd1613f6a7866b880d9c  (2 s)
 [PASS] 5 MB desktop -> phone, SHA-256 match
-hand card not found
+phone sha256   301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
+desktop sha256 301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f  (11 s)
+[PASS] 200 MB phone -> desktop, SHA-256 match
+  256.0 KiB / 200.0 MiB    0.1%  14.0 MiB / 200.0 MiB    7.0%  29.5 MiB / 200.0 MiB   14.8%  44.8 MiB / 200.0 MiB   22.4%  57.2 MiB / 200.0 MiB   28.6%  76.5 MiB / 200.0 MiB   38.2%  93.5 MiB / 200.0 MiB   46.8%  114.2 MiB / 200.0 MiB   57.1%  130.5 MiB / 200.0 MiB   65.2%  144.8 MiB / 200.0 MiB   72.4%  160.8 MiB / 200.0 MiB   80.4%  175.8 MiB / 200.0 MiB   87.9%  189.5 MiB / 200.0 MiB   94.8%  200.0 MiB / 200.0 MiB  100.0%  200.0 MiB / 200.0 MiB  100.0%
+sent: b778d2cd-fc90-4ad9-a285-07290857ad88 (verified)
+desktop sha256 0001b7795cfe16a48271e45964dc4abf23a4e5f9d161a4650f4aeb96f8dc424b
+phone sha256   0001b7795cfe16a48271e45964dc4abf23a4e5f9d161a4650f4aeb96f8dc424b  (11 s)
+[PASS] 200 MB desktop -> phone, SHA-256 match
+summary: 4 passed, 0 failed

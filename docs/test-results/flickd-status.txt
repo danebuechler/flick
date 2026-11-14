@@ -3,5 +3,5 @@ flickd 0.1.0  my-laptop  (11111111-1111-4111-8111-111111111111)
   fingerprint cffd773b1866b24d318057c5ba392b1095f8b0cab6e698c12f60eead464bf81a
   downloads   /home/user/Downloads/Flick  (auto-accept on)
   secrets     libsecret
-  devices     1 paired, 0 online
-    Android phone         android  paired  not reachable on this network   22222222-2222-4222-8222-222222222222
+  devices     1 paired, 1 online
+    Android phone         android  paired  online   22222222-2222-4222-8222-222222222222

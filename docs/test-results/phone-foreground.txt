@@ -1,0 +1,6 @@
+
+#### phone_e2e 2026-11-14T09:54:49+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== reconnect when Flick comes back to the front ==
+  online again after 630 ms
+[PASS] back online within 6 s of opening Flick (630 ms)
+summary: 1 passed, 0 failed

@@ -1,0 +1,10 @@
+
+#### phone_e2e 2026-11-14T09:54:24+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== received items open on the laptop (image viewer, file manager, browser tab) ==
+[PASS] thrown image opened in the image viewer
+  viewer pid 291620 cgroup 0::/user.slice/user-1000.slice/user@1000.service/session.slice/dbus.service
+[PASS] viewer runs in its own scope, not inside flickd
+[PASS] thrown file shown selected in the file manager
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+[PASS] thrown link opened in the browser
+summary: 4 passed, 0 failed
