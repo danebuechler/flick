@@ -1,57 +1,56 @@
-nested GNOME Shell extension test 2026-11-13T22:11:26+00:00
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=1000 pid=223932 comm="gsettings set org.gnome.shell disable-user-extensi" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
+nested GNOME Shell extension test 2026-11-13T22:17:16+00:00
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.Daemon' requested by ':1.0' (uid=1000 pid=231095 comm="gsettings set org.gnome.shell disable-user-extensi" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.Daemon'
 fusermount3: failed to access mountpoint /run/user/1000/gvfs: Permission denied
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.6' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.a11y.Bus'
-dbus-daemon[224008]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[224008]: Successfully activated service 'org.a11y.atspi.Registry'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.a11y.Bus' requested by ':1.6' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.a11y.Bus'
+dbus-daemon[231164]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231164]: Successfully activated service 'org.a11y.atspi.Registry'
 SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gnome.Shell.Screencast' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.13' (uid=1000 pid=224028 comm="/usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.S" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gnome.Shell.Notifications' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.17' (uid=1000 pid=224063 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.17' (uid=1000 pid=224063 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.Shell.Notifications'
-goa-daemon-Message: 22:11:28.800: goa-daemon version 3.58.0 starting
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gnome.Identity' requested by ':1.22' (uid=1000 pid=224107 comm="/usr/libexec/goa-daemon" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.OnlineAccounts'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.Identity'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.portal.IBus' requested by ':1.25' (uid=1000 pid=224126 comm="ibus-daemon --panel disable" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.portal.IBus'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.UDisks2VolumeMonitor' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.UDisks2VolumeMonitor'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.MTPVolumeMonitor' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.MTPVolumeMonitor'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.GPhoto2VolumeMonitor' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.GPhoto2VolumeMonitor'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.AfcVolumeMonitor' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.AfcVolumeMonitor'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.GoaVolumeMonitor' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.GoaVolumeMonitor'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gnome.Shell.Screencast' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.impl.portal.PermissionStore' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.PermissionStore'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.portal.Desktop' requested by ':1.12' (uid=1000 pid=231176 comm="/usr/bin/gjs -m /usr/share/gnome-shell/org.gnome.S" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gnome.Shell.Notifications' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.portal.Documents' requested by ':1.16' (uid=1000 pid=231211 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.portal.Documents'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gnome' requested by ':1.16' (uid=1000 pid=231211 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.Shell.Notifications'
+goa-daemon-Message: 22:17:17.634: goa-daemon version 3.58.0 starting
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gnome.Identity' requested by ':1.21' (uid=1000 pid=231254 comm="/usr/libexec/goa-daemon" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.OnlineAccounts'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.Identity'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.portal.IBus' requested by ':1.24' (uid=1000 pid=231276 comm="ibus-daemon --panel disable" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.Metadata'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.portal.IBus'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.UDisks2VolumeMonitor' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.UDisks2VolumeMonitor'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.MTPVolumeMonitor' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.MTPVolumeMonitor'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.GPhoto2VolumeMonitor' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.GPhoto2VolumeMonitor'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.AfcVolumeMonitor' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.AfcVolumeMonitor'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gtk.vfs.GoaVolumeMonitor' requested by ':1.5' (uid=1000 pid=231118 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gtk.vfs.GoaVolumeMonitor'
 libusb_claim_interface() reports device is busy, likely in use by GVFS or KDE MTP device handling alreadyLIBMTP PANIC: Unable to initialize device
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gtk.vfs.Metadata' requested by ':1.5' (uid=1000 pid=223955 comm="gnome-shell --headless --wayland --no-x11 --virtua" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gtk.vfs.Metadata'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.21' (uid=1000 pid=224100 comm="/usr/libexec/xdg-desktop-portal-gnome" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.17' (uid=1000 pid=224063 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
-Device 0 (VID=04e8 and PID=6860) is a Samsung Galaxy models (MTP).
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.17' (uid=1000 pid=224063 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
-discover_other_daemon: 1GNOME_KEYRING_CONTROL=/run/user/1000/keyring
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.Shell.Screencast'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gnome.Settings.GlobalShortcutsProvider' requested by ':1.20' (uid=1000 pid=231245 comm="/usr/libexec/xdg-desktop-portal-gnome" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.Settings.GlobalShortcutsProvider'
 shell: GNOME Shell 50.1
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Activating service name='org.gnome.Shell.Extensions' requested by ':1.52' (uid=1000 pid=224654 comm="gnome-extensions info flick@local" label="claude-desktop (unconfined)")
-dbus-daemon[223930]: [session uid=1000 pid=223930 pidfd=5] Successfully activated service 'org.gnome.Shell.Extensions'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.gnome.Shell.Extensions' requested by ':1.43' (uid=1000 pid=231729 comm="gnome-extensions info flick@local" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gnome'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.impl.portal.desktop.gtk' requested by ':1.16' (uid=1000 pid=231211 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.impl.portal.desktop.gtk'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Activating service name='org.freedesktop.secrets' requested by ':1.16' (uid=1000 pid=231211 comm="/usr/libexec/xdg-desktop-portal" label="claude-desktop (unconfined)")
+discover_other_daemon: 1GNOME_KEYRING_CONTROL=/run/user/1000/keyring
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.freedesktop.portal.Desktop'
+Device 0 (VID=04e8 and PID=6860) is a Samsung Galaxy models (MTP).
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.Shell.Screencast'
+dbus-daemon[231093]: [session uid=1000 pid=231093 pidfd=5] Successfully activated service 'org.gnome.Shell.Extensions'
   flick@local
     Name: Flick
     Description: Send files, text and links to your own devices on the same Wi-Fi network. Throw the pointer at the screen edge to send the clipboard. Needs the flickd daemon.
-    Path: /tmp/flick-nested.q7bYlm/data/gnome-shell/extensions/flick@local
+    Path: /tmp/flick-nested.Tswxjo/data/gnome-shell/extensions/flick@local
     URL: https://example.invalid/flick
     Version: 0.1.0
     Enabled: Yes
@@ -68,24 +67,24 @@ Paired with 11111111-1111-4111-8111-111111111111
 [PASS] push at 50 deg off-normal does not send
   fast push 2600 px/s at 10 deg -> ('flick',)
 [PASS] fast push is a flick
-  last: "last":"sent:text:e1f43b33-1860-4cf2-82aa-b7dad0e2b490"
+  last: "last":"sent:text:a0da231d-6dc9-4b79-875c-469eebb4d3eb"
 [PASS] flick zone sent the clipboard; real flickd received it
   drag over zone -> ('{"zoneVisible":true,"highlighted":["11111111-1111-4111-8111-111111111111"]}',)
 [PASS] dragging over the zone highlights the online target
   flick with a copied file -> ('flick',)
-  sent sha256 a896d77d0a3b4025c13613fd8b5b321dd3b5bb3f2c766adc7942adc11ffdf055
-  recv sha256 a896d77d0a3b4025c13613fd8b5b321dd3b5bb3f2c766adc7942adc11ffdf055
+  sent sha256 b868c7c731b035a11b67968753931347f6c1e0527634678c15da240af8aacb91
+  recv sha256 b868c7c731b035a11b67968753931347f6c1e0527634678c15da240af8aacb91
 [PASS] flick zone sent a copied file; SHA-256 matches
   forgot nested test device on the real flickd
 [PASS] no JS errors or warnings from the extension in the shell log
 --- shell log lines mentioning Flick
-GNOME Shell-Message: 22:11:30.885: Flick: test interface exported
-GNOME Shell-Message: 22:11:36.704: Flick: zone test: flick speed=2600 angle=10.0 travel=62
-GNOME Shell-Message: 22:11:36.735: Flick: zone test: sent text as e1f43b33
-GNOME Shell-Message: 22:11:40.895: Flick: zone test: flick speed=3000 angle=0.0 travel=72
-GNOME Shell-Message: 22:11:40.981: Flick: zone test: sent files as 2c6537f5
+GNOME Shell-Message: 22:17:18.490: Flick: test interface exported
+GNOME Shell-Message: 22:17:23.788: Flick: zone test: flick speed=2600 angle=10.0 travel=62
+GNOME Shell-Message: 22:17:23.819: Flick: zone test: sent text as a0da231d
+GNOME Shell-Message: 22:17:28.005: Flick: zone test: flick speed=3000 angle=0.0 travel=72
+GNOME Shell-Message: 22:17:28.093: Flick: zone test: sent files as 50dc0d1d
 summary: 12 passed, 0 failed
-(/usr/libexec/xdg-desktop-portal:224063): xdg-desktop-portal-WARNING **: 22:11:42.073: Failed to create secret proxy: Error calling StartServiceByName for org.freedesktop.secrets: The connection is closed
+(/usr/libexec/xdg-desktop-portal:231211): xdg-desktop-portal-WARNING **: 22:17:29.161: Failed to create secret proxy: Error calling StartServiceByName for org.freedesktop.secrets: The connection is closed
 real org.gnome.shell settings unchanged (isolation check)
---- journalctl --user since 2026-11-13 22:11:26 (flick@local / JS errors)
+--- journalctl --user since 2026-11-13 22:17:16 (flick@local / JS errors)
 (none)

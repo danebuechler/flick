@@ -1,0 +1,18 @@
+ok   spec thresholds match defaults
+ok   fast straight push is a flick
+ok   1400 px/s is a flick
+ok   1390 px/s is not
+ok   34 deg is a flick
+ok   36 deg is not
+ok   short push (2 events) is not
+ok   top edge (horizontal barrier)
+ok   cooldown limits to one flick per 1.2 s burst
+ok   arc starts at a
+ok   arc ends at b
+ok   arc bows upward
+ok   files from uri-list
+ok   url
+ok   text
+ok   empty
+ok   url with spaces is text
+17/17 passed

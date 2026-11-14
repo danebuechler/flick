@@ -147,6 +147,21 @@ class MainActivity : ComponentActivity() {
             Log.i("Flick", "debug: staged generated test file of $mb MiB")
             tabRequest = "devices"
         }
+        // Debug builds only: a generated test photo (no personal photos are used in tests).
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("debug_generate_photo", false)) {
+            val f = File(cacheDir, "flick-test-photo.png")
+            val bmp = android.graphics.Bitmap.createBitmap(1200, 900, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.shader = android.graphics.LinearGradient(0f, 0f, 1200f, 900f, 0xFFFF5A36.toInt(), 0xFF7C5CFF.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, 1200f, 900f, p)
+            p.shader = null; p.color = 0xFFFFC24B.toInt(); c.drawCircle(860f, 300f, 120f, p)
+            p.color = 0xFFFFFFFF.toInt(); p.textSize = 96f; c.drawText("Flick test photo", 80f, 780f, p)
+            f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            vm.add(ShareItem.Files(listOf(Source(null, f, f.name, f.length(), "image/png"))))
+            Log.i("Flick", "debug: staged generated test photo")
+            tabRequest = "devices"
+        }
     }
 }
 

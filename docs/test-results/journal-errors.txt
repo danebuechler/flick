@@ -1,0 +1,2 @@
+searched journalctl --user -u flickd for Traceback / ERROR
+none found

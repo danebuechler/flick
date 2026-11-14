@@ -357,7 +357,7 @@ private fun DeviceRow(d: DeviceUi, wifiOk: Boolean, highlighted: Boolean, modifi
 
 @Composable
 private fun Carousel(devs: List<DeviceUi>, wifiOk: Boolean, onClose: () -> Unit, onBounds: (String, LayoutCoordinates) -> Unit) {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.86f))) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background.copy(alpha = 0.86f)).semantics { contentDescription = "device carousel" }) {
         Column(Modifier.fillMaxWidth().padding(top = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.carousel_hint), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(18.dp))
@@ -365,7 +365,8 @@ private fun Carousel(devs: List<DeviceUi>, wifiOk: Boolean, onClose: () -> Unit,
                 for (d in devs) {
                     val online = d.online && wifiOk
                     Surface(
-                        Modifier.size(132.dp).onGloballyPositioned { onBounds(d.id, it) },
+                        Modifier.size(132.dp).onGloballyPositioned { onBounds(d.id, it) }
+                            .semantics { contentDescription = "device card ${d.name}" },
                         shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface,
                         border = androidx.compose.foundation.BorderStroke(2.dp, if (online) FlickColors.Gold else FlickColors.Offline),
                     ) {
@@ -466,9 +467,12 @@ private fun Thumb(item: ShareItem.Files, modifier: Modifier) {
     val ctx = LocalContext.current
     val src = item.files.first()
     val bmp by produceState<Bitmap?>(null, src) {
-        value = if (src.mime.startsWith("image/") && src.uri != null) withContext(Dispatchers.IO) {
-            runCatching { ctx.contentResolver.loadThumbnail(src.uri, Size(256, 256), null) }.getOrNull()
-        } else null
+        value = if (!src.mime.startsWith("image/")) null else withContext(Dispatchers.IO) {
+            runCatching {
+                if (src.uri != null) ctx.contentResolver.loadThumbnail(src.uri, Size(256, 256), null)
+                else android.graphics.BitmapFactory.decodeFile(src.file!!.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })
+            }.getOrNull()
+        }
     }
     Box(modifier.background(Brush.linearGradient(listOf(FlickColors.Ember.copy(alpha = 0.25f), FlickColors.Violet.copy(alpha = 0.25f)))), contentAlignment = Alignment.Center) {
         val b = bmp

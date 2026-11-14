@@ -1,0 +1,4 @@
+ok   zone.js (parsed and loaded)
+ok   dbus.js (parsed and loaded)
+ok   extension.js (parsed; shell-only imports not resolvable outside gnome-shell)
+ok   metadata.json (uuid flick@local, shell 50)
