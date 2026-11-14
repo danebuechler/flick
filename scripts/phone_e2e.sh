@@ -5,6 +5,8 @@
 #   scripts/phone_e2e.sh files       5 MB each way, then 200 MB each way
 #   scripts/phone_e2e.sh resume      200 MB phone -> desktop, flickd restarted mid-transfer
 #   scripts/phone_e2e.sh flick       input swipe above and below 1400 px/s
+#   scripts/phone_e2e.sh open        thrown image/file/link open on the laptop
+#   scripts/phone_e2e.sh foreground  Flick reconnects quickly when brought back to the front
 #   scripts/phone_e2e.sh all
 #
 # Phone safety: only the Flick app is driven. Test files are generated inside Flick's own cache
@@ -84,7 +86,7 @@ send_phone_to_desktop() { # $1 MiB ; returns via globals
   stage_generated "$mb"
   local want; want="$(phone_sha "$name")"
   open_devices
-  flick_up 800 150
+  if ! flick_up 800 150; then result FAIL "${mb} MB phone -> desktop: item card not on screen"; return; fi
   local t0=$SECONDS
   if wait_log "complete, SHA-256 verified|SHA-256 mismatch|interrupted" 900 && A logcat -d -s Flick:* | grep -q "complete, SHA-256 verified"; then
     local got; got="$(sha256sum "$DL/$(ls -t "$DL" | grep "flick-test-${mb}mb" | head -1)" | awk '{print $1}')"
@@ -178,13 +180,66 @@ t_flick() {
   crash_check
 }
 
+journal_since() { journalctl --user -u flickd --since "$1" --no-pager -o cat; }
+
+t_open() {
+  log "== received items open on the laptop (image viewer, file manager, browser tab) =="
+  local since app_pid cg
+  flickd config auto_open true >/dev/null
+  # 1. image
+  A logcat -c; since="$(date '+%Y-%m-%d %H:%M:%S')"
+  A shell am start -n $PKG/.ui.MainActivity --ez debug_generate_photo true >/dev/null 2>&1; sleep 4
+  flick_up 800 150
+  for _ in $(seq 1 30); do journal_since "$since" | grep -q "opened received image" && break; sleep 0.5; done
+  if journal_since "$since" | grep -q "opened received image in the image viewer"; then
+    result PASS "thrown image opened in the image viewer"
+    app_pid="$(pgrep -n -f '(loupe|eog)' || true)"
+    cg="$(cat /proc/$app_pid/cgroup 2>/dev/null | head -1)"; log "  viewer pid $app_pid cgroup ${cg:-?}"
+    case "$cg" in *flickd.service*) result FAIL "viewer runs inside flickd.service";; *) result PASS "viewer runs in its own scope, not inside flickd";; esac
+  else result FAIL "thrown image was not opened"; journal_since "$since" | tail -5 | tee -a "$OUT"; fi
+  # 2. other file
+  A logcat -c; since="$(date '+%Y-%m-%d %H:%M:%S')"
+  stage_generated 1; open_devices
+  flick_up 800 150
+  for _ in $(seq 1 30); do journal_since "$since" | grep -q "opened received file" && break; sleep 0.5; done
+  journal_since "$since" | grep -q "opened received file(s) in the file manager" \
+    && result PASS "thrown file shown selected in the file manager" || { result FAIL "thrown file not shown"; journal_since "$since" | tail -5 | tee -a "$OUT"; }
+  # 3. link
+  A logcat -c; since="$(date '+%Y-%m-%d %H:%M:%S')"
+  A shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://example.org/flick-open-test" -n $PKG/.ui.MainActivity >/dev/null; sleep 4
+  flick_up 800 150
+  for _ in $(seq 1 30); do journal_since "$since" | grep -q "opened received link" && break; sleep 0.5; done
+  journal_since "$since" | grep -q "opened received link in the browser" \
+    && result PASS "thrown link opened in the browser" || { result FAIL "thrown link not opened"; journal_since "$since" | tail -5 | tee -a "$OUT"; }
+  flickd config auto_open false >/dev/null
+  crash_check
+}
+
+t_foreground() {
+  log "== reconnect when Flick comes back to the front =="
+  A shell input keyevent KEYCODE_HOME; sleep 45
+  local t0; t0=$(date +%s%N)
+  A shell am start -n $PKG/.ui.MainActivity >/dev/null 2>&1
+  local ok=no
+  for _ in $(seq 1 40); do flickd status | grep -E "android +paired +online" -q && { ok=yes; break; }; sleep 0.25; done
+  local ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  log "  online again after ${ms} ms"
+  [ "$ok" = yes ] && [ "$ms" -lt 6000 ] && result PASS "back online within 6 s of opening Flick (${ms} ms)" || result FAIL "not online within 6 s (${ms} ms)"
+}
+
+# Bulk tests would pop up file manager windows and browser tabs for every received item, so
+# auto_open is off while they run; t_open turns it on for its own checks. Your setting is restored.
+ORIG_OPEN="$(flickd status --json | python3 -c 'import json,sys;print(str(json.load(sys.stdin)["status"]["auto_open"]).lower())')"
+flickd config auto_open false >/dev/null
+trap 'flickd config auto_open "$ORIG_OPEN" >/dev/null' EXIT
+
 mkdir -p "$(dirname "$OUT")"
 log ""
 log "#### phone_e2e $(date -Iseconds) serial=$SERIAL target=$PHONE downloads=$DL"
 case "${1:-all}" in
-  text) t_text ;; files) t_files ;; resume) t_resume ;; flick) t_flick ;;
-  all) t_text; t_flick; t_files; t_resume ;;
-  *) echo "usage: $0 text|files|resume|flick|all"; exit 2 ;;
+  text) t_text ;; files) t_files ;; resume) t_resume ;; flick) t_flick ;; open) t_open ;; foreground) t_foreground ;;
+  all) t_text; t_flick; t_files; t_resume; t_open; t_foreground ;;
+  *) echo "usage: $0 text|files|resume|flick|open|foreground|all"; exit 2 ;;
 esac
 log "summary: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

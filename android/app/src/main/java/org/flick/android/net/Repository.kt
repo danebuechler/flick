@@ -188,6 +188,22 @@ class Repository(val app: Context) {
         if (_wifiOk.value) discovery.start()
     }
 
+    /**
+     * The app came to the front. Android may have frozen it in the background, which leaves
+     * sockets dead without a close. Drop connections that have been silent longer than two
+     * keepalive intervals and reconnect to every paired desktop right away.
+     */
+    fun onForeground() {
+        if (!started || !_wifiOk.value) return
+        val now = System.currentTimeMillis()
+        for (c in conns.values) if (now - c.lastRx > 32_000) {
+            Log.i(TAG, "connection to ${c.peerId?.take(8)} went stale in the background; reconnecting")
+            c.close(1001, "stale")
+        }
+        restartDiscovery()
+        for (rec in store.pairings()) if (conns[rec.id]?.closed != false && rec.id !in revoked) scope.launch { tryConnect(rec.id) }
+    }
+
     private fun isLocal(c: NetworkCapabilities) =
         c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
 
@@ -240,9 +256,10 @@ class Repository(val app: Context) {
     }
 
     // ------------------------------------------------------------ connections
-    suspend fun tryConnect(id: String): Boolean {
+    /** Connect to a paired desktop. Background retries skip if a connect is running; sends wait for it. */
+    suspend fun tryConnect(id: String, wait: Boolean = false): Boolean {
         val lock = connectLocks.getOrPut(id) { Mutex() }
-        if (lock.isLocked) return false
+        if (lock.isLocked && !wait) return false
         return lock.withLock {
             if (conns[id]?.closed == false) return@withLock true
             val rec = store.pairings().firstOrNull { it.id == id } ?: return@withLock false
@@ -418,7 +435,7 @@ class Repository(val app: Context) {
     private suspend fun sendIo(item: ShareItem, deviceId: String): String {
         if (!_wifiOk.value) throw FlickException("not_reachable", NOT_REACHABLE)
         val c = conns[deviceId]?.takeIf { !it.closed } ?: run {
-            if (tryConnect(deviceId)) conns[deviceId] else null
+            if (tryConnect(deviceId, wait = true)) conns[deviceId] else null
         } ?: throw FlickException("not_reachable", NOT_REACHABLE)
         saveSettings(_settings.value.copy(lastUsed = deviceId))
         val peer = nameOf(deviceId)

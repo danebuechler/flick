@@ -1,0 +1,12 @@
+
+#### phone_e2e 2026-11-14T09:24:25+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== files ==
+phone sha256   a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82
+desktop sha256 a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82  (2 s)
+[PASS] 5 MB phone -> desktop, SHA-256 match
+  256.0 KiB / 5.0 MiB    5.0%  5.0 MiB / 5.0 MiB  100.0%  5.0 MiB / 5.0 MiB  100.0%
+sent: 8de12116-7000-437d-9216-3ab12b5e2e1d (verified)
+desktop sha256 94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a
+phone sha256   94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a  (3 s)
+[PASS] 5 MB desktop -> phone, SHA-256 match
+hand card not found

@@ -104,3 +104,63 @@ phone sha256   301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
 desktop sha256 301a12c09d871710c32d6c164d2d12100b801846fb932d07960e51e4e21a050f
 [PASS] 200 MB interrupted and resumed, SHA-256 match
 summary: 1 passed, 0 failed
+
+#### phone_e2e 2026-11-14T09:19:47+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== received items open on the laptop (image viewer, file manager, browser tab) ==
+[PASS] thrown image opened in the image viewer
+  viewer pid 261395 cgroup 0::/user.slice/user-1000.slice/user@1000.service/session.slice/dbus.service
+[PASS] viewer runs in its own scope, not inside flickd
+[PASS] thrown file shown selected in the file manager
+[PASS] thrown link opened in the browser
+summary: 4 passed, 0 failed
+
+#### phone_e2e 2026-11-14T09:20:17+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== reconnect when Flick comes back to the front ==
+  online again after 632 ms
+[PASS] back online within 6 s of opening Flick (632 ms)
+summary: 1 passed, 0 failed
+
+#### phone_e2e 2026-11-14T09:22:28+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== text and links ==
+[PASS] phone -> desktop text
+[PASS] phone -> desktop link
+sent: 95b3f3ce-4a21-4d46-8cd7-583c2dc2c542 (delivered)
+sent: daa59cda-0481-428b-ac09-923f438aa1b2 (delivered)
+[PASS] desktop -> phone text
+[PASS] desktop -> phone link
+summary: 4 passed, 0 failed
+
+#### phone_e2e 2026-11-14T09:22:50+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== flick threshold via input swipe (1400 px/s) ==
+swipe 800px in 150ms (nominal 5333 px/s): travel=800px speed=5307px/s flick speed=5307px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/150ms -> flick
+swipe 800px in 400ms (nominal 2000 px/s): travel=800px speed=2009px/s flick speed=2008px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/400ms -> flick
+swipe 800px in 520ms (nominal 1538 px/s): travel=800px speed=1543px/s flick speed=1542px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 800px/520ms -> flick
+swipe 300px in 120ms (nominal 2500 px/s): travel=300px speed=2490px/s flick speed=2490px/s angle=0.0 -> send => class=flick sent=yes
+[PASS] swipe 300px/120ms -> flick
+swipe 800px in 600ms (nominal 1333 px/s): travel=800px speed=1330px/s drop -> send => class=drop sent=yes
+[PASS] swipe 800px/600ms -> drop
+swipe 300px in 300ms (nominal 1000 px/s): travel=300px speed=999px/s no send (slow) => class=none sent=no
+[PASS] swipe 300px/300ms -> none
+swipe 150px in 700ms (nominal 214 px/s): travel=150px speed=214px/s no send (slow) => class=none sent=no
+[PASS] swipe 150px/700ms -> none
+swipe 200px in 1000ms (nominal 200 px/s): travel=200px speed=198px/s no send (slow) => class=none sent=no
+[PASS] swipe 200px/1000ms -> none
+swipe 50px in 20ms (nominal 2500 px/s): travel=50px speed=2455px/s no send (short) => class=none sent=no
+[PASS] swipe 50px/20ms -> none
+swipe 400px in 700ms (nominal 571 px/s): travel=400px speed=580px/s drop -> send => class=drop sent=yes
+[PASS] swipe 400px/700ms -> drop
+summary: 10 passed, 0 failed
+
+#### phone_e2e 2026-11-14T09:24:25+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== files ==
+phone sha256   a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82
+desktop sha256 a3ea4cef7d11708ea297ad574cc6828045bf286058585e591e6b771f453acb82  (2 s)
+[PASS] 5 MB phone -> desktop, SHA-256 match
+sent: 8de12116-7000-437d-9216-3ab12b5e2e1d (verified)
+desktop sha256 94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a
+phone sha256   94ea72e9581a0f2aa1e2308c88ef00dbbc60550b77432770bac61c43c971b85a  (3 s)
+[PASS] 5 MB desktop -> phone, SHA-256 match
+hand card not found

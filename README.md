@@ -56,12 +56,16 @@ The manual end-to-end checklist is [`docs/e2e_checklist.md`](docs/e2e_checklist.
 - **Desktop**: `flickd status`, `flickd pair`, `flickd send FILE... --to NAME`, `flickd send --text "..." --to NAME`,
   `flickd send --url URL --to NAME`, `flickd inbox`, `flickd forget NAME`, `flickd config auto_accept true`.
   Received files go to `~/Downloads/Flick` (`flickd config download_dir PATH` to change it).
+  When something arrives from your phone, a single image opens in your image viewer, other files
+  open selected in the file manager, and links open in a new browser tab
+  (`flickd config auto_open false` to turn that off). Text shows as a notification.
 - **Top bar**: the Flick menu lists devices (click one to make it the flick target), transfers in flight,
   and **Pair new device**, which shows a 6-digit code. Incoming files ask with Accept and Decline.
 - **Flick zone**: push the pointer quickly into the right screen edge (at least 1400 px/s, within 35° of
   straight on) to send the current selection, or else the clipboard. Copied files are sent as files,
   links as links, and anything else as text. Dragging a file near the edge highlights the devices you can reach.
-- **Phone**: share anything to Flick, or add a photo, file or text in the app. Throw the card upward to
+- **Phone**: keep Flick open to send or receive (when it is in the background Android pauses it, and
+  it reconnects within about a second when you open it again). Share anything to Flick, or add a photo, file or text in the app. Throw the card upward to
   send to the last-used desktop. Throw it left or right to open the device carousel, then throw toward a card.
   Slow releases on a target count as a normal drop. The card on top of the hand can be thrown straight away;
   items in the tray are picked up with a long press.

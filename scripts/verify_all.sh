@@ -66,6 +66,8 @@ if [ "$PHONE" = 1 ]; then
   check "Phone e2e: flick thresholds via input swipe" phone-flick.txt ./scripts/phone_e2e.sh flick
   check "Phone e2e: 5 MB and 200 MB each way, SHA-256" phone-files.txt ./scripts/phone_e2e.sh files
   check "Phone e2e: interrupt 200 MB and resume" phone-resume.txt ./scripts/phone_e2e.sh resume
+  check "Phone e2e: thrown image/file/link open on the laptop" phone-open.txt ./scripts/phone_e2e.sh open
+  check "Phone e2e: reconnect when Flick returns to the front" phone-foreground.txt ./scripts/phone_e2e.sh foreground
 fi
 
 {

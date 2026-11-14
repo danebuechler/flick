@@ -38,6 +38,10 @@ export const TEST_IFACE = `
     <method name="SimulateDragOver"><arg type="b" name="over" direction="in"/><arg type="s" name="result" direction="out"/></method>
     <method name="SetClipboard"><arg type="s" name="text" direction="in"/></method>
     <method name="SetClipboardUris"><arg type="s" name="uris" direction="in"/></method>
+    <method name="SetPrimary"><arg type="s" name="text" direction="in"/></method>
+    <method name="SetClipboardImage"><arg type="s" name="png_base64" direction="in"/></method>
+    <method name="SimulateDragThrow"><arg type="s" name="uris" direction="in"/><arg type="s" name="result" direction="out"/></method>
+    <method name="LastResult"><arg type="s" name="result" direction="out"/></method>
     <method name="CodeLabelEllipsized"><arg type="s" name="result" direction="out"/></method>
     <method name="GetState"><arg type="s" name="state" direction="out"/></method>
   </interface>

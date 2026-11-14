@@ -29,6 +29,7 @@ async def _run(args) -> int:
     bus = None
     if not args.no_dbus:
         bus = await export(core, args.bus_name)
+        core.opener.set_bus(bus)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -257,7 +258,7 @@ async def _client_main(args) -> int:
             if args.key:
                 await c.call("SetConfig", "ss", args.key, args.value or "")
             st = json.loads(await c.call("GetStatus"))
-            print(json.dumps({k: st[k] for k in ("name", "download_dir", "auto_accept", "port")}, indent=2))
+            print(json.dumps({k: st[k] for k in ("name", "download_dir", "auto_accept", "auto_open", "port")}, indent=2))
         return 0
 
 
@@ -292,7 +293,7 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("device")
     sub.add_parser("inbox", help="recently received text and links")
     sub.add_parser("transfers", help="active transfers and history")
-    c = sub.add_parser("config", help="show or set name, download_dir, auto_accept, port")
+    c = sub.add_parser("config", help="show or set name, download_dir, auto_accept, auto_open, port")
     c.add_argument("key", nargs="?")
     c.add_argument("value", nargs="?")
     return p

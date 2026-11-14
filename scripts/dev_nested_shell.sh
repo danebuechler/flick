@@ -64,6 +64,9 @@ inner() {
     r FAIL "your flickd has a pairing code active; rerun after you finish pairing"
     kill $SPID $FPID 2>/dev/null; return 1
   fi
+  # The test sends text and a file to your flickd; don't pop them open on your desktop.
+  orig_open="$(DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" status --json | python3 -c 'import json,sys;print(str(json.load(sys.stdin)["status"]["auto_open"]).lower())')"
+  DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" config auto_open false >/dev/null
   tmp="$WORK/pair.out"
   DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" pair > "$tmp" 2>&1 &
   for _ in $(seq 1 20); do grep -q "Manual address" "$tmp" && break; sleep 0.3; done
@@ -112,10 +115,54 @@ inner() {
   echo "  sent sha256 $want"; echo "  recv sha256 ${got:-none}"
   [ "$got" = "$want" ] && r PASS "flick zone sent a copied file; SHA-256 matches" || r FAIL "copied file did not arrive intact"
   rm -f "$f"  # test artifact
+  dl="$(DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" status --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["status"]["download_dir"])')"
+  last() { for _ in $(seq 1 40); do v="$(T LastResult)"; echo "$v" | grep -q "pending" || { echo "$v"; return; }; sleep 0.25; done; echo "$v"; }
+  inbox() { DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" inbox; }
+
+  # A link highlighted long ago must not beat something copied afterwards (the "always sends a
+  # GitHub page" bug), and a newer highlight must beat an older copy.
+  stale="https://github.com/stale-highlight-$RANDOM"
+  fresh="fresh copy $RANDOM$RANDOM"
+  T SetPrimary "\"$stale\"" >/dev/null; sleep 0.3
+  T SetClipboard "\"$fresh\"" >/dev/null; sleep 1.5
+  T SimulateFlick 3000.0 0.0 >/dev/null; echo "  highlight then copy -> $(last)"; sleep 1.5
+  if inbox | grep -q "$fresh" && ! inbox | grep -q "$stale"; then r PASS "newer copy beats an older highlighted link"
+  else r FAIL "stale highlight still sent"; inbox | head -3; fi
+  sel="newer highlight $RANDOM$RANDOM"
+  T SetClipboard "\"old copy\"" >/dev/null; sleep 0.3
+  T SetPrimary "\"$sel\"" >/dev/null; sleep 1.5
+  T SimulateFlick 3000.0 0.0 >/dev/null; echo "  copy then highlight -> $(last)"; sleep 1.5
+  inbox | grep -q "$sel" && r PASS "newer highlight beats an older copy" || r FAIL "newer highlight not sent"
+
+  # A copied image (for example "Copy image" in a browser) is sent as a PNG file.
+  png="$(ls /usr/share/icons/hicolor/48x48/apps/*.png 2>/dev/null | head -1)"
+  want="$(sha256sum "$png" | awk '{print $1}')"
+  T SetClipboardImage "\"$(base64 -w0 "$png")\"" >/dev/null; sleep 1.5
+  T SimulateFlick 3000.0 0.0 >/dev/null; echo "  copied image -> $(last)"
+  got=""
+  for _ in $(seq 1 30); do
+    img="$(ls -t "$dl"/Copied\ image*.png 2>/dev/null | head -1)"
+    [ -n "$img" ] && got="$(sha256sum "$img" | awk '{print $1}')" && [ "$got" = "$want" ] && break; sleep 0.5
+  done
+  [ "$got" = "$want" ] && r PASS "copied image arrives as a PNG file; SHA-256 matches" || r FAIL "copied image did not arrive"
+  [ -n "${img:-}" ] && rm -f "$img"
+
+  # Dragging a file and throwing it at the edge sends that file.
+  head -c 200000 /dev/urandom > "$WORK/dragged-$$.bin"
+  want="$(sha256sum "$WORK/dragged-$$.bin" | awk '{print $1}')"
+  sleep 1.5
+  T SimulateDragThrow "\"file://$WORK/dragged-$$.bin\"" >/dev/null; echo "  drag and throw -> $(last)"
+  got=""
+  for _ in $(seq 1 30); do
+    [ -f "$dl/dragged-$$.bin" ] && got="$(sha256sum "$dl/dragged-$$.bin" | awk '{print $1}')" && [ "$got" = "$want" ] && break; sleep 0.5
+  done
+  [ "$got" = "$want" ] && r PASS "dragged file thrown at the edge arrives; SHA-256 matches" || r FAIL "dragged file did not arrive"
+  rm -f "$dl/dragged-$$.bin"
 
   # Clean up: forget the test pairing on both sides.
   DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" forget "$nested_id" >/dev/null && echo "  forgot nested test device on the real flickd"
   "$FLICKD" forget "$real_id" >/dev/null
+  DBUS_SESSION_BUS_ADDRESS="$REAL_BUS" "$FLICKD" config auto_open "$orig_open" >/dev/null
 
   errs="$(grep -E "JS ERROR|JS WARNING|flick@local" "$WORK/shell.log" | grep -viE "test interface exported|zone test:" || true)"
   if [ -z "$errs" ]; then r PASS "no JS errors or warnings from the extension in the shell log"

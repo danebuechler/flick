@@ -12,8 +12,8 @@ RestartSec=3
 # Uncomment for frame-level debug logging (never contents):
 #ExecStart=
 #ExecStart=%h/.local/share/flickd/venv/bin/flickd run --debug
-NoNewPrivileges=yes
-PrivateTmp=yes
+# No NoNewPrivileges/PrivateTmp: flickd opens received images and links in your desktop apps,
+# and those apps must not inherit a sandbox meant for the daemon.
 
 [Install]
 WantedBy=default.target

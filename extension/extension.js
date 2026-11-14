@@ -16,11 +16,13 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {FlickProxy, TEST_IFACE, errorMessage} from './dbus.js';
-import {ZoneTracker, arcPoint, classifyPayload} from './zone.js';
+import {ZoneTracker, arcPoint, classifyPayload, describePayload, imageExtension, pickSelection} from './zone.js';
 
 const BUS_NAME = 'org.flick.Daemon';
 const OBJ_PATH = '/org/flick/Daemon';
 const NOT_REACHABLE = 'not reachable on this network';
+const TEXT_MIMES = ['text/plain;charset=utf-8', 'UTF8_STRING', 'text/plain', 'STRING'];
+const FILE_MIMES = ['text/uri-list', 'x-special/gnome-copied-files'];
 
 function human(n) {
     const u = ['B', 'KB', 'MB', 'GB'];
@@ -172,6 +174,13 @@ export default class FlickExtension extends Extension {
             this._refresh();
         }, this._cancellable, Gio.DBusProxyFlags.DO_NOT_AUTO_START);
 
+        // Remember when the primary selection (highlight) and the clipboard (copy) last changed,
+        // so a flick sends whichever you touched most recently.
+        this._selTimes = {};
+        this._selection = global.display.get_selection();
+        this._selId = this._selection.connect('owner-changed', (_s, type, owner) => {
+            this._selTimes[type] = owner ? GLib.get_monotonic_time() : 0;
+        });
         this._monitorsId = Main.layoutManager.connect('monitors-changed', () => this._setupZone());
         this._setupZone();
         this._setupDnd();
@@ -192,6 +201,10 @@ export default class FlickExtension extends Extension {
                 this._proxy.disconnect(this._ownerId);
         }
         this._proxy = null;
+        if (this._selId)
+            this._selection.disconnect(this._selId);
+        this._selId = 0;
+        this._selection = null;
         if (this._monitorsId)
             Main.layoutManager.disconnect(this._monitorsId);
         this._monitorsId = 0;
@@ -486,6 +499,7 @@ export default class FlickExtension extends Extension {
         this._zone.destroy_all_children();
         const header = new St.Label({text: 'Flick to', style_class: 'flick-zone-title'});
         this._zone.add_child(header);
+        this._zoneTitle = header;
         const target = this._target();
         this._chips = new Map();
         for (const d of this._devices.filter(x => x.paired)) {
@@ -514,7 +528,11 @@ export default class FlickExtension extends Extension {
         } else {
             this._zone.ease({
                 opacity: 0, duration: 300, mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                onComplete: () => this._zone?.hide(),
+                onComplete: () => {
+                    this._zone?.hide();
+                    if (this._zoneTitle)
+                        this._zoneTitle.text = 'Flick to';
+                },
             });
         }
     }
@@ -527,27 +545,101 @@ export default class FlickExtension extends Extension {
         return r;
     }
 
-    /** Read the primary selection, then the clipboard (files first), and send to the flick target. */
-    sendSelection(origin, at = null) {
+    /** Send the dragged item, else the most recent of highlight and clipboard, to the flick target. */
+    async sendSelection(origin, at = null) {
+        let payload;
+        try {
+            payload = await this._readPayload();
+        } catch (e) {
+            console.warn(`Flick: reading the selection failed: ${e.message}`);
+            payload = {kind: 'none'};
+        }
+        return this._deliver(payload, origin, at);
+    }
+
+    async _readPayload() {
+        const T = Meta.SelectionType;
+        if (this._inDrag) {
+            const uris = this._testDndUris ?? await this._readFirst(T.SELECTION_DND, FILE_MIMES);
+            if (uris)
+                return classifyPayload({uris});
+        }
+        const primaryText = await this._readFirst(T.SELECTION_PRIMARY, TEXT_MIMES);
+        const which = pickSelection({
+            primaryTime: this._selTimes[T.SELECTION_PRIMARY] ?? 0,
+            clipboardTime: this._selTimes[T.SELECTION_CLIPBOARD] ?? 0,
+            primaryText,
+        });
+        if (which === 'primary')
+            return classifyPayload({text: primaryText});
+        const mimes = this._selection.get_mimetypes(T.SELECTION_CLIPBOARD) ?? [];
+        const uris = await this._readFirst(T.SELECTION_CLIPBOARD, FILE_MIMES, mimes);
+        let image = null;
+        const imgMime = mimes.includes('image/png') ? 'image/png' : mimes.find(m => m.startsWith('image/'));
+        if (!uris && imgMime) {
+            const bytes = await this._readBytes(T.SELECTION_CLIPBOARD, imgMime);
+            if (bytes?.length)
+                image = {mime: imgMime, bytes};
+        }
+        const text = uris || image ? '' : await this._readFirst(T.SELECTION_CLIPBOARD, TEXT_MIMES, mimes);
+        return classifyPayload({uris, text, image});
+    }
+
+    /** Read the first available of `wanted` mime types from a selection as text. */
+    async _readFirst(type, wanted, offered = null) {
+        offered ??= this._selection.get_mimetypes(type) ?? [];
+        const mime = wanted.find(m => offered.includes(m));
+        if (!mime)
+            return '';
+        const bytes = await this._readBytes(type, mime);
+        return bytes ? new TextDecoder().decode(bytes) : '';
+    }
+
+    _readBytes(type, mime) {
         return new Promise(resolve => {
-            const clip = St.Clipboard.get_default();
-            clip.get_text(St.ClipboardType.PRIMARY, (_c, primary) => {
-                clip.get_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', (_c2, bytes) => {
-                    const uris = bytes && bytes.get_size() ? new TextDecoder().decode(bytes.get_data()) : '';
-                    clip.get_text(St.ClipboardType.CLIPBOARD, (_c3, text) => {
-                        const src = primary?.trim() ? {text: primary} : {uris, text};
-                        resolve(this._deliver(classifyPayload(src), origin, at));
-                    });
-                });
+            const stream = Gio.MemoryOutputStream.new_resizable();
+            this._selection.transfer_async(type, mime, -1, stream, null, (sel, res) => {
+                try {
+                    sel.transfer_finish(res);
+                    stream.close(null);
+                    resolve(stream.steal_as_bytes().toArray());
+                } catch (e) {
+                    resolve(null);
+                }
             });
         });
+    }
+
+    /** Copied images are written to ~/.cache/flick so flickd can send them as a file. */
+    async _saveImage(image) {
+        const dir = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), 'flick']));
+        try {
+            dir.make_directory_with_parents(null);
+        } catch (e) {
+            if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.EXISTS))
+                throw e;
+        }
+        const stamp = GLib.DateTime.new_now_local().format('%Y-%m-%d %H.%M.%S');
+        const file = dir.get_child(`Copied image ${stamp}.${imageExtension(image.mime)}`);
+        await new Promise((resolve, reject) => {
+            file.replace_contents_bytes_async(new GLib.Bytes(image.bytes), null, false,
+                Gio.FileCreateFlags.REPLACE_DESTINATION, null, (f, res) => {
+                    try {
+                        f.replace_contents_finish(res);
+                        resolve();
+                    } catch (e) {
+                        reject(e);
+                    }
+                });
+        });
+        return file.get_path();
     }
 
     async _deliver(payload, origin, at) {
         const target = this._target();
         const log = msg => console.log(`Flick: zone ${origin}: ${msg}`);
         if (payload.kind === 'none') {
-            this._notify('Nothing to flick', 'Select or copy some text, a link or files first.');
+            this._notify('Nothing to flick', 'Copy or select text, a link, an image or files first, or drag a file and throw it at the edge.');
             log('nothing selected');
             return 'none:empty';
         }
@@ -561,8 +653,9 @@ export default class FlickExtension extends Extension {
         this._animateThrow(at, target.id);
         try {
             let id;
-            if (payload.kind === 'files') {
-                const paths = payload.files.map(u => Gio.File.new_for_uri(u).get_path()).filter(Boolean);
+            if (payload.kind === 'files' || payload.kind === 'image') {
+                const paths = payload.kind === 'image' ? [await this._saveImage(payload)]
+                    : payload.files.map(u => Gio.File.new_for_uri(u).get_path()).filter(Boolean);
                 [id] = await this.proxyCall('SendFiles', paths, target.id);
                 this._progress.set(id, {dir: '↑', peer: target.name, done: 0, total: 1});
                 this._renderTransfers();
@@ -572,9 +665,11 @@ export default class FlickExtension extends Extension {
                 [id] = await this.proxyCall('SendText', payload.value, target.id);
             }
             log(`sent ${payload.kind} as ${id.slice(0, 8)}`);
+            if (this._zoneTitle)
+                this._zoneTitle.text = `→ ${target.name}: ${describePayload(payload)}`;
             if (this._hideTimer)
                 GLib.source_remove(this._hideTimer);
-            this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 900, () => {
+            this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1800, () => {
                 this._hideTimer = 0;
                 this._showZone(false);
                 return GLib.SOURCE_REMOVE;
@@ -661,10 +756,39 @@ export default class FlickExtension extends Extension {
             const d = this._gesture.desktop_zone?.highlight_distance_px ?? 48;
             return g.vertical ? x >= g.x1 - d : y <= g.y1 + d;
         };
+        this._dragTracker = new ZoneTracker(this._gesture.desktop_zone ?? {});
         this._dndIds = [
-            this._dnd.connect('dnd-position-change', (_d, x, y) => this._dragOver(edgeNear(x, y))),
-            this._dnd.connect('dnd-leave', () => this._dragOver(false)),
+            this._dnd.connect('dnd-position-change', (_d, x, y) => {
+                this._inDrag = true;
+                this._dragOver(edgeNear(x, y));
+                this._dragStep(x, y);
+            }),
+            this._dnd.connect('dnd-leave', () => {
+                this._inDrag = false;
+                this._dragLast = null;
+                this._dragTracker.reset();
+                this._dragOver(false);
+            }),
         ];
+    }
+
+    /** While a file is dragged, a fast throw into the edge sends it (same thresholds as the zone). */
+    _dragStep(x, y) {
+        const g = this._zoneGeom;
+        if (!g || !this.settings.get_boolean('zone-enabled'))
+            return;
+        const now = GLib.get_monotonic_time() / 1000;
+        const last = this._dragLast;
+        this._dragLast = {x, y, t: now};
+        if (!last)
+            return;
+        const toward = g.vertical ? x - last.x : last.y - y; // positive = toward the edge
+        const along = g.vertical ? y - last.y : x - last.x;
+        const atEdge = g.vertical ? x >= g.x1 - 2 : y <= g.y1 + 2;
+        const r = this._dragTracker.hit({time: now, dx: g.vertical ? Math.max(toward, 0) : along,
+            dy: g.vertical ? along : Math.max(toward, 0), dt: now - last.t}, g.vertical, atEdge);
+        if (r?.flick)
+            this.sendSelection('drag', {x, y, speed: r.speed});
     }
 
     _dragOver(over) {
@@ -719,11 +843,29 @@ export default class FlickExtension extends Extension {
             },
             SetClipboard: text => {
                 St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
-                St.Clipboard.get_default().set_text(St.ClipboardType.PRIMARY, '');
             },
+            SetPrimary: text => {
+                St.Clipboard.get_default().set_text(St.ClipboardType.PRIMARY, text);
+            },
+            SetClipboardImage: b64 => {
+                const bytes = GLib.base64_decode(b64);
+                St.Clipboard.get_default().set_content(St.ClipboardType.CLIPBOARD, 'image/png', new GLib.Bytes(bytes));
+            },
+            SimulateDragThrow: uris => {
+                // Same path as a real drag: _inDrag set, payload from the drag selection, sent on flick.
+                this._inDrag = true;
+                this._testDndUris = uris;
+                this._testLast = 'pending';
+                this.sendSelection('drag-test').then(res => {
+                    this._testLast = res;
+                    this._inDrag = false;
+                    this._testDndUris = null;
+                });
+                return 'flick';
+            },
+            LastResult: () => this._testLast ?? '',
             SetClipboardUris: uris => {
                 const clip = St.Clipboard.get_default();
-                clip.set_text(St.ClipboardType.PRIMARY, '');
                 clip.set_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', new GLib.Bytes(new TextEncoder().encode(uris)));
             },
             CodeLabelEllipsized: () => {

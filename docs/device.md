@@ -1,6 +1,6 @@
 # Test device
 
-Recorded by `scripts/device_info.sh` on 2026-11-13T21:26:58+00:00.
+Recorded by `scripts/device_info.sh` on 2026-11-14T09:22:16+00:00.
 
 | Property | Value |
 |---|---|

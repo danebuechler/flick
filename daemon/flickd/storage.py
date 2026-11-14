@@ -255,8 +255,9 @@ class Config:
     port: int = 0
     auto_accept: bool = False
     secret_backend: str = "auto"
+    auto_open: bool = True  # open received images/links, show received files in the file manager
 
-    EDITABLE = ("name", "download_dir", "port", "auto_accept")
+    EDITABLE = ("name", "download_dir", "port", "auto_accept", "auto_open")
 
 
 class ConfigFile:
@@ -284,7 +285,7 @@ class ConfigFile:
             value = int(value)
             if not 0 <= value <= 65535:
                 raise ValueError("port out of range")
-        elif key == "auto_accept":
+        elif key in ("auto_accept", "auto_open"):
             value = value if isinstance(value, bool) else str(value).lower() in ("1", "true", "yes", "on")
         elif key == "name":
             value = str(value).strip()[:63]

@@ -13,3 +13,4 @@ docs/test-results/*.tmp
 extension/schemas/gschemas.compiled
 extension/gesture.json
 extension/dist/
+daemon/build/

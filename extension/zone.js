@@ -25,10 +25,12 @@ export class ZoneTracker {
     }
 
     /**
-     * Feed one barrier hit. `vertical` is true for a vertical barrier (left/right edge).
+     * Feed one barrier hit (or one pointer step toward the edge while dragging).
+     * `vertical` is true for a vertical barrier (left/right edge). With `commit` false the event is
+     * only recorded (used while a drag is still away from the edge).
      * Returns null, or {flick: true, speed, angle, travel} once per flick.
      */
-    hit({time, dx, dy, dt}, vertical = true) {
+    hit({time, dx, dy, dt}, vertical = true, commit = true) {
         const across = Math.abs(vertical ? dx : dy);
         const along = Math.abs(vertical ? dy : dx);
         this._events.push([time, across, along, Math.max(dt, 0)]);
@@ -46,7 +48,7 @@ export class ZoneTracker {
         const speed = (travel / span) * 1000;
         const angle = (Math.atan2(alongSum, acrossSum) * 180) / Math.PI;
         const result = {speed, angle, travel};
-        if (time - this._lastFlick < this.cfg.cooldown_ms)
+        if (!commit || time - this._lastFlick < this.cfg.cooldown_ms)
             return null;
         if (speed >= this.cfg.min_velocity_px_s && travel >= this.cfg.min_travel_px &&
             angle <= this.cfg.max_angle_deg) {
@@ -76,16 +78,61 @@ export function arcPoint(a, b, lift, t) {
     };
 }
 
-/** Decide what the zone sends from the selection or clipboard contents. */
-export function classifyPayload({uris, text}) {
+/**
+ * Which selection to send: the item being dragged, else whichever of the primary selection
+ * (highlighted text) and the clipboard (Ctrl+C) changed most recently. Times are monotonic; 0
+ * means unknown (set before the extension started), in which case the clipboard wins because a
+ * copy is an explicit choice and a highlight is often left over.
+ */
+export function pickSelection({dragging = false, primaryTime = 0, clipboardTime = 0, primaryText = ''}) {
+    if (dragging)
+        return 'dnd';
+    if ((primaryText || '').trim() && primaryTime > clipboardTime)
+        return 'primary';
+    return 'clipboard';
+}
+
+/** Decide what the zone sends: files first, then an image, then a link or text. */
+export function classifyPayload({uris, text, image}) {
     const files = (uris || '').split(/\r?\n/).map(s => s.trim())
         .filter(s => s.startsWith('file://'));
     if (files.length)
         return {kind: 'files', files};
+    if (image?.bytes?.length)
+        return {kind: 'image', mime: image.mime, bytes: image.bytes};
     const t = (text || '').trim();
     if (!t)
         return {kind: 'none'};
     if (/^(https?:\/\/[^\s/?#]+\S*|mailto:\S+)$/i.test(t))
         return {kind: 'url', value: t};
     return {kind: 'text', value: text};
+}
+
+/** Short human label for what is being sent (shown on the edge panel). */
+export function describePayload(p) {
+    switch (p.kind) {
+    case 'files': {
+        if (p.files.length > 1)
+            return `${p.files.length} files`;
+        const name = decodeURIComponent(p.files[0].split('/').pop() || 'file');
+        return name.length > 32 ? `${name.slice(0, 31)}…` : name;
+    }
+    case 'image':
+        return 'copied image';
+    case 'url': {
+        const u = p.value.replace(/^https?:\/\//i, '').replace(/^mailto:/i, '');
+        return u.length > 36 ? `${u.slice(0, 35)}…` : u;
+    }
+    case 'text': {
+        const t = p.value.trim().replace(/\s+/g, ' ');
+        return `“${t.length > 28 ? `${t.slice(0, 27)}…` : t}”`;
+    }
+    default:
+        return 'nothing';
+    }
+}
+
+export function imageExtension(mime) {
+    return {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp',
+        'image/svg+xml': 'svg', 'image/avif': 'avif', 'image/heic': 'heic'}[mime] ?? 'png';
 }

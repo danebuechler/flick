@@ -85,6 +85,9 @@ class Connection(
         private set
     @Volatile var closed = false
         private set
+    /** Last time anything arrived (ms, elapsedRealtime-free wall clock is fine for staleness). */
+    @Volatile var lastRx = System.currentTimeMillis()
+        private set
 
     private val client: OkHttpClient by lazy {
         val ctx = SSLContext.getInstance("TLS")
@@ -166,7 +169,9 @@ class Connection(
 
     /** Next message: a Frame, a ByteArray chunk, or null when the connection closed. */
     suspend fun receive(): Any? {
-        return when (val m = inbox.receiveCatching().getOrNull() ?: return null) {
+        val next = inbox.receiveCatching().getOrNull() ?: return null
+        lastRx = System.currentTimeMillis()
+        return when (val m = next) {
             is Incoming.Text -> Frame.parse(m.s)
             is Incoming.Binary -> m.b
             is Incoming.Closed -> null

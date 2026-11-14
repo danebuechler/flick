@@ -1,0 +1,5 @@
+Installing org.flick.android 0.1.0 (1) on XXXXXXXXXXX
+Performing Streamed Install
+Success
+dumpsys: versionName=0.1.0 versionCode=1
+OK: installed version matches

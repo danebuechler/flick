@@ -19,6 +19,7 @@ from .protocol import (
 )
 from .storage import ConfigFile, PairedDevice, PairingStore, SecretStore, load_identity, open_secret_store
 from .transfer import IncomingTransfer, OutgoingJob, cleanup_stale_partials, prepare_outgoing, read_chunks
+from .opener import Opener
 from .transport import HandshakeError, short
 from websockets.exceptions import ConnectionClosed
 
@@ -85,6 +86,7 @@ class Core:
         self._listeners: list[Callable[..., None]] = []
         self._tasks: set[asyncio.Task] = set()
         self._connecting: set[str] = set()
+        self.opener = Opener()
         self.server = None
         self.port = 0
         self.discovery = None
@@ -95,8 +97,17 @@ class Core:
     # ------------------------------------------------------------ lifecycle
     async def start(self) -> None:
         port = self.port_override if self.port_override is not None else self.config.port
-        self.server = await transport.serve(self, self.bind_host, port)
+        try:
+            self.server = await transport.serve(self, self.bind_host, port)
+        except OSError:
+            if port == 0 or self.port_override is not None:
+                raise
+            log.warning("port %d is busy; picking another", port)
+            self.server = await transport.serve(self, self.bind_host, 0)
         self.port = self.server.sockets[0].getsockname()[1]
+        if self.port_override is None and self.config.port != self.port:
+            # Keep the same port across restarts so remembered addresses stay valid.
+            self.cfg_file.update("port", self.port)
         log.info("flickd %s listening on port %d (device %s, secrets: %s)", _version(), self.port,
                  short(self.identity.device_id), self.store.name)
         dest = Path(self.config.download_dir)
@@ -678,6 +689,8 @@ class Core:
             log.info("transfer %s: received and verified", short(tid))
             self._progress(tid, inc.peer_id, inc.total, inc.total, force=True)
             self.emit("TransferDone", tid, inc.peer_id, True, str(first))
+            if self.config.auto_open:
+                self.spawn(self.opener.files([f.final_path for f in inc.files]))
 
     async def _on_cancel(self, conn, frame: Frame) -> None:
         tid = frame.payload["transfer_id"]
@@ -710,6 +723,8 @@ class Core:
         log.info("%s %s received from %s", kind, short(frame.id), short(conn.peer_id))
         await conn.send("done", {"ref": frame.id, "status": "delivered"})
         self.emit("IncomingText", conn.peer_id, conn.peer_name, kind, content)
+        if kind == "url" and self.config.auto_open:
+            self.spawn(self.opener.link(content))
 
     async def _on_device_list(self, conn, frame: Frame) -> None:
         pass
@@ -727,7 +742,8 @@ class Core:
             "version": _version(), "device_id": self.identity.device_id, "name": self.config.name,
             "fingerprint": self.identity.fingerprint, "port": self.port,
             "addresses": _local_addresses(), "download_dir": self.config.download_dir,
-            "auto_accept": self.config.auto_accept, "secret_backend": self.store.name,
+            "auto_accept": self.config.auto_accept, "auto_open": self.config.auto_open,
+            "secret_backend": self.store.name,
             "paired": len(self.pairings.all()), "online": len(self.conns),
             "mdns": self.discovery is not None,
             "pairing_active": bool(self.pair_session and time.monotonic() < self.pair_session.expires),

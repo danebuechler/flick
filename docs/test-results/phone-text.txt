@@ -1,0 +1,13 @@
+
+#### phone_e2e 2026-11-14T09:22:28+00:00 serial=XXXXXXXXXXX target=Android phone downloads=/home/user/Downloads/Flick
+== text and links ==
+[PASS] phone -> desktop text
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+[PASS] phone -> desktop link
+
+sent: 95b3f3ce-4a21-4d46-8cd7-583c2dc2c542 (delivered)
+
+sent: daa59cda-0481-428b-ac09-923f438aa1b2 (delivered)
+[PASS] desktop -> phone text
+[PASS] desktop -> phone link
+summary: 4 passed, 0 failed

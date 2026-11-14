@@ -104,7 +104,14 @@ forward secrecy of transfer contents does not depend on `pair_key`.
   accepts (unless auto-accept is enabled).
 - File names are sanitized (protocol section 9). Writes go only inside the destination
   directory, and the resolved path is checked to stay inside it.
-- Received links are never opened automatically. Only `http`, `https` and `mailto` are accepted.
+- Only `http`, `https` and `mailto` links are accepted. With `auto_open` on (the default), flickd
+  opens `http`/`https` links from **paired** devices in the default browser, opens a single received
+  image in the image viewer, and shows other received files in the file manager. It never executes a
+  received file or opens it in its default app (a `.desktop` file or a script is only shown in the
+  file manager). Unpaired devices cannot send anything, so nothing from them is ever opened.
+  `flickd config auto_open false` turns automatic opening off.
+- Apps are launched through GLib (`Gio.AppInfo.launch_default_for_uri`, D-Bus activation for
+  GNOME apps), so they run in their own scopes, not inside `flickd.service`.
 
 ## Revocation
 

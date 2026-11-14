@@ -12,6 +12,7 @@ from websockets.asyncio.client import connect as ws_connect
 
 from flickd import protocol as P
 from flickd.core import Core, FlickError
+from flickd.opener import Opener, plan_for_files, plan_for_link
 from flickd.storage import MemoryStore
 from flickd.transport import client_ssl_context
 
@@ -49,6 +50,8 @@ async def make(tmp: Path, name: str, auto_accept=True) -> tuple[Core, Events]:
     core.cfg_file.update("name", name)
     core.cfg_file.update("download_dir", str(tmp / f"{name}-downloads"))
     core.cfg_file.update("auto_accept", auto_accept)
+    core.opened = []
+    core.opener = Opener(launcher=lambda kind, uris: core.opened.append((kind, uris)))
     ev = Events(core)
     await core.start()
     return core, ev
@@ -341,4 +344,66 @@ def test_new_code_supersedes_old(tmp_path):
         assert a.pairings.all() == []
         await a.stop()
         await b.stop()
+    run(body())
+
+
+def test_received_items_open(tmp_path):
+    """Image -> image viewer, other files -> file manager, http(s) link -> browser, text -> nothing."""
+    async def body():
+        a, ea, b, eb = await paired_pair(tmp_path)
+        img = tmp_path / "photo.JPG"
+        img.write_bytes(b"\xff\xd8\xff" + secrets.token_bytes(5000))
+        doc = tmp_path / "notes.pdf"
+        doc.write_bytes(secrets.token_bytes(3000))
+        for f in (img, doc):
+            tid = await b.send_files([str(f)], a.identity.device_id)
+            await ea.wait(lambda n, x, t=tid: n == "TransferDone" and x[0] == t and x[2])
+        tid = await b.send_files([str(img), str(doc)], a.identity.device_id)
+        await ea.wait(lambda n, x, t=tid: n == "TransferDone" and x[0] == t and x[2])
+        await b.send_text("url", "https://example.org/x?y=1", a.identity.device_id)
+        await b.send_text("url", "mailto:someone@example.org", a.identity.device_id)
+        await b.send_text("text", "just words", a.identity.device_id)
+        await ea.wait(lambda n, x: n == "IncomingText" and x[3] == "just words")
+        await asyncio.sleep(0.2)
+        kinds = [k for k, _ in a.opened]
+        assert kinds == ["image", "show", "show", "link"], a.opened
+        assert a.opened[0][1][0].endswith("/photo.JPG") and a.opened[0][1][0].startswith("file:///")
+        assert len(a.opened[2][1]) == 2  # both files selected in the file manager
+        assert a.opened[3][1] == ["https://example.org/x?y=1"]
+        # auto_open off: nothing opens
+        a.cfg_file.update("auto_open", False)
+        await b.send_text("url", "https://example.org/again", a.identity.device_id)
+        await ea.wait(lambda n, x: n == "IncomingText" and x[3].endswith("/again"))
+        await asyncio.sleep(0.1)
+        assert len(a.opened) == 4
+        await a.stop()
+        await b.stop()
+    run(body())
+
+
+def test_open_plans():
+    from pathlib import Path
+    assert plan_for_files([Path("/x/a.png")])[0] == "image"
+    assert plan_for_files([Path("/x/a.HEIC")])[0] == "image"
+    assert plan_for_files([Path("/x/a.desktop")])[0] == "show"   # never executed
+    assert plan_for_files([Path("/x/run.sh")])[0] == "show"
+    assert plan_for_files([Path("/x/a.png"), Path("/x/b.png")])[0] == "show"
+    assert plan_for_files([Path("/x/a b.png")])[1] == ["file:///x/a%20b.png"]
+    assert plan_for_link("https://a.example/") == "https://a.example/"
+    assert plan_for_link("javascript:alert(1)") is None
+    assert plan_for_link("file:///etc/passwd") is None
+    assert plan_for_link("mailto:a@b.c") is None
+
+
+def test_port_is_kept_across_restarts(tmp_path):
+    async def body():
+        c = Core(tmp_path / "p", store=MemoryStore(), bind_host="127.0.0.1", discovery=False)
+        await c.start()
+        first = c.port
+        await c.stop()
+        assert c.config.port == first and first > 0
+        c2 = Core(tmp_path / "p", store=c.store, bind_host="127.0.0.1", discovery=False)
+        await c2.start()
+        assert c2.port == first
+        await c2.stop()
     run(body())

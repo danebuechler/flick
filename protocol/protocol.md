@@ -293,7 +293,14 @@ those offsets. The final hash covers the full file, so a corrupted resumed prefi
   rejected with `error {code:"bad_url"}`.
 
 The receiver acknowledges with `done {ref: <frame id>, status:"delivered"}`. Text is placed in
-a notification with a copy action. Links get an open action. Neither is opened automatically.
+a notification with a copy action. On Linux, flickd opens received `http`/`https` links in the
+default browser when `auto_open` is on (the default); links on Android and `mailto` links get an
+open action instead.
+
+**Received files on Linux (`auto_open`).** A single received image opens in the default image
+viewer. Any other file, or several files, is shown selected in the file manager
+(`org.freedesktop.FileManager1.ShowItems`). A received file is never executed or opened in any
+other app. `flickd config auto_open false` turns this off.
 
 ## 9. Receiver file handling
 
